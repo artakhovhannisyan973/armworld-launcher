@@ -1,6 +1,6 @@
 {
   "name": "armworld-launcher",
-  "version": "0.2.26",
+  "version": "0.2.27",
   "private": true,
   "description": "Desktop launcher for AW-TechnoMagicRPG 1.7.10",
   "main": "src/main.js",

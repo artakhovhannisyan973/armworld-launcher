@@ -9,7 +9,7 @@ const zlib = require('node:zlib');
 const { execFile, spawn } = require('node:child_process');
 
 const GAME_SERVER_HOST = 'cheerleader-kona.tun.ply.gg';
-const GAME_SERVER_PORT = 25565;
+const GAME_SERVER_PORT = 11940;
 
 function publishLauncherUpdateStatus(message, state = 'info') {
   for (const window of BrowserWindow.getAllWindows()) {
@@ -1236,11 +1236,15 @@ async function getServerStatus() {
     const response = await fetch(statusUrl, { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(10000) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.online !== 'boolean') throw new Error('Server status endpoint returned an invalid response.');
-    return {
+    const websiteStatus = {
       online: data.online,
       playersOnline: Number(data.playersOnline) || 0,
       playersMax: Number(data.playersMax) || 0
     };
+    if (websiteStatus.online) return websiteStatus;
+    // Shared hosting can block outbound Minecraft status pings; check Playit directly from the player’s PC.
+    const directStatus = await getLocalServerStatus();
+    return directStatus.online ? directStatus : websiteStatus;
   } catch {
     // Keep a direct TCP check as a fallback when the website status API is temporarily unavailable.
     return getLocalServerStatus();
