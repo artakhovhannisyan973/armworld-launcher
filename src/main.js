@@ -1,0 +1,1263 @@
+const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
+const { autoUpdater } = require('electron-updater');
+const fs = require('node:fs');
+const path = require('node:path');
+const dns = require('node:dns').promises;
+const net = require('node:net');
+const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+const { execFile, spawn } = require('node:child_process');
+
+const GAME_SERVER_HOST = 'cheerleader-kona.tun.ply.gg';
+const GAME_SERVER_PORT = 25565;
+
+function publishLauncherUpdateStatus(message, state = 'info') {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send('launcher:update-status', { message, state });
+  }
+}
+
+autoUpdater.autoDownload = true;
+autoUpdater.autoInstallOnAppQuit = true;
+autoUpdater.allowDowngrade = false;
+autoUpdater.crossOriginHeaders = () => [];
+autoUpdater.on('checking-for-update', () => publishLauncherUpdateStatus('Ստուգում ենք լաունչերի թարմացումները…', 'checking'));
+autoUpdater.on('update-available', (info) => publishLauncherUpdateStatus(`Գտնվեց ${info.version} թարմացումը․ ներբեռնումը սկսվեց։`, 'downloading'));
+autoUpdater.on('download-progress', (progress) => publishLauncherUpdateStatus(`Ներբեռնվում է թարմացումը՝ ${Math.round(progress.percent)}%`, 'downloading'));
+autoUpdater.on('update-not-available', () => publishLauncherUpdateStatus('Լաունչերը թարմացված է։', 'current'));
+autoUpdater.on('update-downloaded', (info) => publishLauncherUpdateStatus(`Թարմացումը պատրաստ է (${info.version})․ այն կտեղադրվի լաունչերը փակելիս։`, 'ready'));
+autoUpdater.on('error', (error) => publishLauncherUpdateStatus(`Թարմացումը ստուգել չհաջողվեց․ ${error.message}`, 'error'));
+
+let accessToken = null;
+let playerUsername = null;
+let activeGameProcess = null;
+const FORGE_VERSION_ID = '1.7.10-Forge10.13.4.1614-1.7.10';
+const CLIENT_MODPACK = [
+  {
+    name: 'skinsandcapes-mc1.7.10-1.0.0.jar',
+    url: 'https://github.com/CodeAndCubes/SkinsAndCapes/releases/download/v1.0.0/skinsandcapes-mc1.7.10-1.0.0.jar',
+    sha256: '65C0BA9D315782C004FE27E58F135DC37627344BECECA19716BFCFF5C5BB95AF'
+  },
+  {
+    name: '+unimixins-all-1.7.10-0.3.2.jar',
+    url: 'https://github.com/LegacyModdingMC/UniMixins/releases/download/0.3.2/+unimixins-all-1.7.10-0.3.2.jar',
+    sha256: '2687B776C8503E0B60CD8413CF70EAABB836C19F9FC726280EF61D6612257034'
+  },
+  {
+    name: 'Baubles-1.7.10-1.0.1.10.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/227083/files/2224857/download',
+    sha256: '05AE8F11B8F9012EBEBBF179227B010829739C6284E30DA5DD3DB220EE682F8A'
+  },
+  {
+    name: 'Thaumcraft-1.7.10-4.2.3.5.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/223628/files/2227552/download',
+    sha256: '3DBA9786966974701578A658D1BB369BF35BDF5F363079F5AC9C4910A39113BE'
+  },
+  {
+    name: 'Botania r1.8-249.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/225643/files/2283837/download',
+    sha256: '056AEF1C2971C783D7553B1B33BA411467DD2A263476B76C1325038E7ED5D079'
+  },
+  {
+    name: 'CoFHCore-[1.7.10]3.1.4-329.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/69162/files/2388750/download',
+    sha256: 'ACEFA71392EFF745DCFD6D6D5E49B6586E2E4E103D1260F4674F622152EF6F60'
+  },
+  {
+    name: 'ThermalFoundation-[1.7.10]1.2.6-118.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/222880/files/2388752/download',
+    sha256: '2E78538D2DB2E924B9455E6521C89B6633F2C3F171A3B5B8F1208CE4EACA4206'
+  },
+  {
+    name: 'ThermalExpansion-[1.7.10]4.1.5-248.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/69163/files/2388758/download',
+    sha256: 'CBFEEBD28C8E48AC41E88F08957DC2F99A1160A0C641BBD95EFF232071E884D0'
+  },
+  {
+    name: 'industrialcraft-2-2.2.827-experimental.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/242638/files/2353971/download',
+    sha256: '2C7A4D5EA98F286C84B591C0F4EFAD564B1DD74A7779D043475794884A3D1CA8'
+  },
+  {
+    name: 'appliedenergistics2-rv3-beta-6.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/223794/files/2296430/download',
+    sha256: '0EC8CD1EDE7F7BBBF73030EBA8B06EBCC0583045FF4CC9AEC080B1736581DA71'
+  },
+  {
+    name: 'BloodMagic-1.7.10-1.3.3-17.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/224791/files/2264826/download',
+    sha256: '6B6F8693AD4FB4CE4DE8DE9A2BC9F8D5433F80B3E3BBDD227A1909C8C31EE938'
+  },
+  {
+    name: 'Avaritia-1.13.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/233785/files/2519595/download',
+    sha256: 'D104FC45D811D6E8ECF77287DC87010137B8EAF03852F616B0A75490EE2F71BC'
+  },
+  {
+    name: 'MineTweaker3-1.7.10-3.0.10B.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/224029/files/2259434/download',
+    sha256: '6756B33668F0C63FD4A4B05CCBBD70E365F5E753B56CF07CC39D564E6E4FDCED'
+  },
+  {
+    name: 'BrandonsCore-1.0.0.12.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/231382/files/2292125/download',
+    sha256: '504117D13D75C6DD0950350585E641993BFB67D9ABBDD03E115C78416B387580'
+  },
+  {
+    name: 'Draconic-Evolution-1.7.10-1.0.2h.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/223565/files/2313451/download',
+    sha256: '1C52495658BD0B4D4C024D752140E0D147230E906EDA7A5B9DEB333D687C7971'
+  },
+  {
+    name: 'MineFactoryReloaded-[1.7.10]2.8.1-174.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/66672/files/2277485/download',
+    sha256: 'D59FB424C6FCDB312B7910691DF81E0E6D781779358AC368DDB6DA706D25ADC0'
+  },
+  {
+    name: 'ImmersiveEngineering-0.7.7.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/231951/files/2299019/download',
+    sha256: 'F2BC83BCCC64E0A8BE8EBCB7F14704491A701E42958CC3389C704CF8FF411F33'
+  },
+  {
+    name: 'BetterQuesting-3.0.328.jar',
+    url: 'https://github.com/artakhovhannisyan973/armworld-launcher/releases/download/v0.2.25/BetterQuesting-3.0.328.jar',
+    sha256: 'C204A3ED81AC6D8B0FABF6B2BC0E57EA89703C404ABD39EECEC7EBCA72DA5A93'
+  },
+  {
+    name: 'StandardExpansion-3.0.181.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/238857/files/2950287/download',
+    sha256: 'EE25AA11D3FD1CDA5E8A1366591FE4D3A917136B866B173E0505410C55B99FFB'
+  },
+  {
+    name: 'DivineRPG-1.4.2.3.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/363543/files/6330550/download',
+    sha256: '90172FF7ADF94E3266F1B3579C9556A473CFA209EE5D069BAF2B59B663D4DD60'
+  },
+  {
+    name: 'forestry_1.7.10-4.2.16.64.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/59751/files/2333823/download',
+    sha256: 'BDEBF1569584106C11E8AB137DDAF2AB10C2B3C1C8F1BE0020B5C7DBB2CA2135'
+  },
+  {
+    name: 'netherlicious-3.2.8.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/385860/files/4363437/download',
+    sha256: 'BFD24EEDF6011773A215B9096FDDF034A1D7C066A6D2A30DD61DB6786EFB9497'
+  },
+  {
+    name: 'Mantle-1.7.10-0.3.2b.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/74924/files/2264244/download',
+    sha256: 'EDA03C0C76118094AE54DFCEC024E34B53E523ACB5C6889F091A4509471AFC04'
+  },
+  {
+    name: 'TConstruct-1.7.10-1.8.8.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/74072/files/2264246/download',
+    sha256: 'A718BC2C11E58CC92A8AD96D5C56B34C60B6176322B3DEE8EFF0F6E581877EC5'
+  },
+  {
+    name: 'twilightforest-1.7.10-2.3.7.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/227639/files/2238492/download',
+    sha256: 'A985C0712E195BEF958D94FB74E3F5132398CAA46A1B727FAEDA9BAAD6AB8784'
+  },
+  {
+    name: 'FastLeafDecay-1.7.10-1.4.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/230976/files/2272838/download',
+    sha256: '17CF47A96CD31DA7BD13F72D1AFE97F35DF601297446B21E30E051E9AE2107E2'
+  },
+  {
+    name: 'Mekanism-1.7.10-8.1.9.265.jar',
+    bundledFile: 'Mekanism-1.7.10-8.1.9.265.jar',
+    sha256: 'B557B9F6D0C8B3B576DDF4970962A48DCEE464CD6A8E308DFA94F96F991EC12A'
+  },
+  {
+    name: 'MekanismGenerators-1.7.10-8.1.9.265.jar',
+    bundledFile: 'MekanismGenerators-1.7.10-8.1.9.265.jar',
+    sha256: 'DABE7B78A30BFE5B3C99F627CEA3EFBC1CD683234F46578834AEC34FBA05CB42'
+  },
+  {
+    name: 'MekanismTools-1.7.10-8.1.9.265.jar',
+    bundledFile: 'MekanismTools-1.7.10-8.1.9.265.jar',
+    sha256: '2860A101BA32FBC48259D9595AEACA8CA38596814B2E3A07338E249CD0B871FD'
+  },
+  {
+    name: 'Aroma1997Core-1.7.10-1.0.2.16.jar',
+    bundledFile: 'Aroma1997Core-1.7.10-1.0.2.16.jar',
+    sha256: '18099A0FD57D57A8157CE864ACB293BF19FC5767AE39A64A167CE3D35A21F1A6'
+  },
+  {
+    name: 'Aroma1997s-Dimensional-World-1.7.10-1.1.0.1.jar',
+    bundledFile: 'Aroma1997s-Dimensional-World-1.7.10-1.1.0.1.jar',
+    sha256: 'FF0C241D3963249C35A7EDA5F2769BFFD894587F82F07F097983BDFD2808556F'
+  },
+  {
+    name: 'CodeChickenCore-1.7.10-1.0.7.47-universal.jar',
+    bundledFile: 'CodeChickenCore-1.7.10-1.0.7.47-universal.jar',
+    sha256: '3D1527C54E84DC8AE2F7D1109E646420E82BD3B09A811641F1F9A810C46C5F93'
+  },
+  {
+    name: 'CodeChickenLib-1.7.10-1.1.3.138-universal.jar',
+    bundledFile: 'CodeChickenLib-1.7.10-1.1.3.138-universal.jar',
+    sha256: '4A0D192A34E7EF3E7AF039F64DC6426BD0A5A343AAE4DD1107B2043A616A77F7'
+  },
+  {
+    name: 'ForgeMultipart-1.7.10-1.2.0.345-universal.jar',
+    bundledFile: 'ForgeMultipart-1.7.10-1.2.0.345-universal.jar',
+    sha256: '6FF759EFC10F9EA0DEABB4AED7C1F61408D9BB9BCE278949544C0A613F7AE4C8'
+  },
+  {
+    name: 'NotEnoughItems-1.7.10-1.0.5.120-universal.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/222211/files/2302312/download',
+    sha256: '3EBBC2F82B61812AA158375005A47DA4D450BEC870860FCBF015A64DE74CDE1C'
+  },
+  {
+    name: 'Waila-1.5.10_1.7.10.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/73488/files/2230518/download',
+    sha256: '44423D7C43BDE9274E1DBC1B00D6BD14EC7CB2572326EEEFA9C6DD6FAB47930B'
+  },
+  {
+    name: 'Wawla-1.0.5.120.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/224712/files/2298772/download',
+    sha256: '7DD1A08C97A7B453EB761A75006F56E6ACFA841D3EB723792F0EE5710BFF5829'
+  },
+  {
+    name: 'journeymap-1.7.10-5.2.24-unlimited.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/32274/files/9939501/download',
+    sha256: '3C4BD4824733917003C1FE0F808BAEF08CC0EB69FE9BA482B3EFC34CB9D674E2'
+  },
+  {
+    name: 'ironchest-1.7.10-6.0.62.742-universal.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/228756/files/2230908/download',
+    sha256: 'A300FCF2C43AB26EB1EB380A13EFDCC6C1C46F0A502DA219A4B58337DF52EF7B'
+  },
+  {
+    name: 'EnderCore-1.7.10-0.2.0.40_beta.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/231868/files/4671288/download',
+    sha256: '7E3F336682A90AD4C729F5BDB1AB78928CCA60AFE2AC01E963089CF730E4B484'
+  },
+  {
+    name: 'EnderIO-1.7.10-2.3.0.430_beta.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/64578/files/4671445/download',
+    sha256: '9F154816C9E8CA7AC1DFC0650B602DAFFF54D03F42E733944188CAE7FF89BC9E'
+  },
+  {
+    name: 'CreativeCore_v1.3.24_mc1.7.10.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/257814/files/2462369/download',
+    sha256: 'BCFFD76D9FB29A3B6546C319BE91E90624E54B0B5B77F53FBA88DBE955CA8373'
+  },
+  {
+    name: 'ItemPhysic Full 1.2.5 mc1.7.10.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/258587/files/2498124/download',
+    sha256: 'DDC90A66D590B34EACDD1040E1E8371AFE40ABCDFC3661AA6BEEC3B510EB0899'
+  },
+  {
+    name: 'ThermalDynamics-[1.7.10]1.2.1-172.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/227443/files/2388756/download',
+    sha256: 'F35FF1BB6D436FB37FCBCD9632107424989E1116A096F23F07C58D7EF8755A66'
+  },
+  {
+    name: 'WorldEditCuiFe-v1.0.7-mf-1.7.10-10.13.4.1566.jar',
+    bundledFile: 'WorldEditCuiFe-v1.0.7-mf-1.7.10-10.13.4.1566.jar',
+    sha256: 'FAFC2DC319B50018E63712CFD087F1F32C112443E37DBDC1C09BF84BD2BC514A'
+  },
+  {
+    name: 'Neat 1.0-1.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/238372/files/2268525/download',
+    sha256: '40431F50A6DD02164A14E05F1422EAD34E5A7F54A44F7FEFF475C4334A1BE278'
+  },
+  {
+    name: 'EvilCraft-1.7.10-0.9.11.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/74610/files/2335029/download',
+    sha256: 'D9E621632C97740370D42F34CE090D76953A9A386B4CC464F804EE59CEE20245'
+  },
+  {
+    name: 'AdvancedSolarPanel-1.7.10.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/391863/files/2988245/download',
+    sha256: '74CA06E30611417776B30019D7689D63EC720597349D8C0FC44983C3AF87C857'
+  },
+  {
+    name: 'AWSolarPanel-1.0.0.jar',
+    bundledFile: 'AWSolarPanel-1.0.0.jar',
+    sha256: '6D03BB4F640266A8224E45235431E43C2E3EEE8742FCE6E2E248453A66754F21'
+  },
+  {
+    name: 'SSP-1.1.2-NEW-Photonic_Solar_Panel_1.7.10.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/266251/files/2519460/download',
+    sha256: '750E03B08BD4FBFAA1105A8951AA466D898EEA622F5CC680527BE05943C661A3'
+  },
+  {
+    name: '[1.7.10]Treecapitator-universal-2.0.4.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/59216/files/2218771/download',
+    sha256: '88E1314554B9FB24356D6629B65512C0080C80AE98D9BB275EBDF299AB13241B'
+  },
+  {
+    name: '[1.7.10]bspkrsCore-universal-6.16.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/59218/files/2227503/download',
+    sha256: 'C023C00CD531887B45C8D2650559159510A192FC0F016F769B1CC492D8C47810'
+  },
+  {
+    name: 'FpsReducer-mc1.7.10-1.10.3.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/280294/files/2627303/download',
+    sha256: '2915EA69CC612BF045619917F678C9FB58DC1B37D7E04C932F663A58A397C516'
+  },
+  {
+    name: 'Dynamic.Lights-1.3.9abugfix2024.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/227874/files/5404435/download',
+    sha256: 'B1EBA64BA487852C030FB439E3867240C8FEFAF9335B8F534A35F2649E1680B9'
+  },
+  {
+    name: 'Chisel-2.9.5.11.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/235279/files/2287442/download',
+    sha256: '68C8A4F4C7785F939D8FA2E7DF56C76AFA37DFD2574F738A07D3DFD80D6257A6'
+  },
+  {
+    name: 'ModTweaker2-0.9.6.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/220954/files/2313730/download',
+    sha256: 'DEE791C989E12CDA1A32CB65081E24D40D727B9B6D99A38750FE6B9478983669'
+  }
+];
+
+function getGameDir() {
+  return path.join(app.getPath('appData'), '.ArmWorld');
+}
+
+function loadConfig() {
+  const configPath = path.join(app.getPath('userData'), 'launcher.config.json');
+  const defaults = { apiBaseUrl: 'http://armworld.mywebcommunity.org/api/launcher', allowInsecureLocalHttp: true };
+  if (!fs.existsSync(configPath)) return defaults;
+  try {
+    return { ...defaults, ...JSON.parse(fs.readFileSync(configPath, 'utf8')) };
+  } catch {
+    return defaults;
+  }
+}
+
+async function getApiUrl() {
+  const config = loadConfig();
+  if (!config.apiBaseUrl) throw new Error('Կայքի API հասցեն դեռ կարգավորված չէ։');
+  let apiUrl;
+  try { apiUrl = new URL(config.apiBaseUrl); } catch { throw new Error('Կայքի API հասցեն սխալ է։'); }
+  if (apiUrl.protocol === 'http:') {
+    if (config.allowInsecureLocalHttp !== true) throw new Error('HTTP-ը թույլատրվում է միայն տեղական փորձարկման կարգավորմամբ։');
+    let addresses;
+    try { addresses = await dns.lookup(apiUrl.hostname, { all: true, verbatim: true }); }
+    catch { throw new Error('Տեղական կայքի հասցեն հասանելի չէ։'); }
+    const isLoopback = addresses.length > 0 && addresses.every(({ address }) => address === '127.0.0.1' || address === '::1');
+    // HTTP is permitted only to the configured website endpoint or this computer. Other remote HTTP hosts remain blocked.
+    const allowedHamachiHosts = new Set(['armworld.am', '25.3.9.105']);
+    const isOwnerHamachiEndpoint = allowedHamachiHosts.has(apiUrl.hostname.toLowerCase()) &&
+      addresses.length > 0 && addresses.every(({ address }) => address === '25.3.9.105');
+    const isConfiguredPublicSite = apiUrl.hostname.toLowerCase() === 'armworld.mywebcommunity.org' && addresses.length > 0;
+    if (!isLoopback && !isOwnerHamachiEndpoint && !isConfiguredPublicSite) {
+      throw new Error('HTTP մուտքը թույլատրվում է միայն այս համակարգչի տեղական կայքի համար։');
+    }
+  } else if (apiUrl.protocol !== 'https:') throw new Error('Կայքի հասցեն պետք է սկսվի HTTPS-ով։');
+  return apiUrl;
+}
+
+function rememberedSessionPath() {
+  return path.join(app.getPath('userData'), 'remembered-session.json');
+}
+
+async function saveRememberedToken(token) {
+  const file = rememberedSessionPath();
+  if (!token) {
+    await fs.promises.rm(file, { force: true });
+    return;
+  }
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Այս համակարգում գաղտնագրված մուտքը հասանելի չէ։');
+  const encrypted = safeStorage.encryptString(token).toString('base64');
+  await fs.promises.mkdir(path.dirname(file), { recursive: true });
+  const temporary = `${file}.${process.pid}.tmp`;
+  await fs.promises.writeFile(temporary, JSON.stringify({ encryptedToken: encrypted }), { mode: 0o600 });
+  await fs.promises.rename(temporary, file);
+}
+
+async function validateAccessToken(token) {
+  const apiUrl = await getApiUrl();
+  const response = await fetch(new URL('validate', apiUrl.toString().replace(/\/$/, '') + '/'), {
+    method: 'GET', redirect: 'error', headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(15000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw new Error(data.message || `Կայքի մուտքի ստուգումը չհաջողվեց (${response.status})։`);
+  if (data.valid !== true || !data.profile?.username) return null;
+  return data.profile;
+}
+
+function createWindow() {
+  const window = new BrowserWindow({
+    width: 1080,
+    height: 700,
+    minWidth: 900,
+    minHeight: 620,
+    backgroundColor: '#f6f8f2',
+    icon: path.join(__dirname, 'assets', 'armworld-mark.png'),
+    title: 'ARM WORLD Launcher',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  window.loadFile(path.join(__dirname, 'index.html'));
+}
+
+ipcMain.handle('launcher:login', async (_event, credentials) => {
+  const apiUrl = await getApiUrl();
+
+  const response = await fetch(new URL('login', apiUrl.toString().replace(/\/$/, '') + '/'), {
+    method: 'POST',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: credentials.username, password: credentials.password, rememberMe: credentials.rememberMe === true })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message || 'Մուտքը չհաջողվեց։ Ստուգիր տվյալները և փորձիր կրկին։');
+  }
+  if (!data.accessToken || !data.profile?.username) {
+    throw new Error('Կայքը վերադարձրել է մուտքի սխալ պատասխան։');
+  }
+
+  accessToken = data.accessToken;
+  playerUsername = data.profile.username;
+  try {
+    await saveRememberedToken(credentials.rememberMe ? accessToken : null);
+  } catch (error) {
+    accessToken = null;
+    playerUsername = null;
+    throw error;
+  }
+  return { username: data.profile.username };
+});
+
+ipcMain.handle('launcher:restore-session', async () => {
+  const file = rememberedSessionPath();
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Այս համակարգում պահված մուտքի գաղտնագրումը հասանելի չէ։');
+  let saved;
+  try {
+    saved = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    await saveRememberedToken(null).catch(() => {});
+    accessToken = null;
+    playerUsername = null;
+    return null;
+  }
+  let token;
+  try {
+    if (typeof saved.encryptedToken !== 'string') throw new Error('Invalid session file');
+    token = safeStorage.decryptString(Buffer.from(saved.encryptedToken, 'base64'));
+  } catch {
+    await saveRememberedToken(null).catch(() => {});
+    return null;
+  }
+
+  // A network or server outage must not erase a still-valid encrypted token.
+  const profile = await validateAccessToken(token);
+  if (!profile) {
+    await saveRememberedToken(null);
+    return null;
+  }
+  accessToken = token;
+  playerUsername = profile.username;
+  return profile;
+});
+
+ipcMain.handle('launcher:logout', () => {
+  accessToken = null;
+  playerUsername = null;
+  return saveRememberedToken(null).then(() => true);
+});
+
+function getJavaVersion() {
+  return new Promise((resolve) => {
+    execFile('java', ['-version'], { timeout: 8000, windowsHide: true }, (_error, stdout = '', stderr = '') => {
+      const output = `${stdout}\n${stderr}`;
+      const match = output.match(/version\s+"([^"]+)"/i);
+      resolve(match ? match[1] : null);
+    });
+  });
+}
+
+async function readGameStatus() {
+  const gameDir = getGameDir();
+  const versionsDir = path.join(gameDir, 'versions');
+  const installedVersion = fs.existsSync(path.join(versionsDir, FORGE_VERSION_ID, `${FORGE_VERSION_ID}.json`))
+    ? FORGE_VERSION_ID : null;
+  const vanillaDir = path.join(versionsDir, '1.7.10');
+  const vanillaInstalled = fs.existsSync(path.join(vanillaDir, '1.7.10.json')) && fs.existsSync(path.join(vanillaDir, '1.7.10.jar'));
+  const javaVersion = await getJavaVersion();
+  return {
+    installed: Boolean(installedVersion),
+    version: installedVersion,
+    vanillaInstalled,
+    java8Available: Boolean(javaVersion && /^1\.8(?:[._]|$)/.test(javaVersion)),
+    gameDir
+  };
+}
+
+async function downloadVerifiedFile(url, destination, sha1, size, progressMessage, event) {
+  const parsed = new URL(url);
+  if (parsed.protocol !== 'https:' || ![
+    'piston-meta.mojang.com', 'launcher.mojang.com', 'launchermeta.mojang.com',
+    'maven.minecraftforge.net', 'libraries.minecraft.net', 'resources.download.minecraft.net', 'repo.maven.apache.org'
+  ].includes(parsed.hostname)) {
+    throw new Error('Ֆայլի ներբեռնման հասցեն պաշտոնական աղբյուրից չէ։');
+  }
+  if (fs.existsSync(destination)) {
+    const existing = await fs.promises.readFile(destination);
+    if (existing.length > 0 && (size == null || existing.length === size) && (!sha1 || crypto.createHash('sha1').update(existing).digest('hex') === sha1)) return;
+  }
+  if (progressMessage) event?.sender.send('launcher:play-progress', { message: progressMessage });
+  const response = await fetch(parsed, { signal: AbortSignal.timeout(90000), redirect: 'error' });
+  if (!response.ok) throw new Error(`Պաշտոնական ֆայլը ներբեռնել չհաջողվեց (${response.status})։ ${parsed.pathname}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if ((size != null && bytes.length !== size) || (sha1 && crypto.createHash('sha1').update(bytes).digest('hex') !== sha1)) {
+    throw new Error('Ներբեռնված խաղային ֆայլի ստուգումը չանցավ։');
+  }
+  await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+  const temporary = `${destination}.download`;
+  await fs.promises.writeFile(temporary, bytes);
+  await fs.promises.rm(destination, { force: true });
+  await fs.promises.rename(temporary, destination);
+}
+
+async function downloadPinnedClientMod(mod, destination, event) {
+  if (mod.bundledFile) {
+    const bundledPath = path.join(__dirname, 'assets', mod.bundledFile);
+    const bytes = await fs.promises.readFile(bundledPath);
+    if (crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase() !== mod.sha256) {
+      throw new Error(`Ներառված մոդի ստուգումը չանցավ՝ ${mod.name}։`);
+    }
+    try {
+      const existing = await fs.promises.readFile(destination);
+      if (crypto.createHash('sha256').update(existing).digest('hex').toUpperCase() === mod.sha256) return;
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    event?.sender.send('launcher:play-progress', { message: `Տեղադրում ենք ներառված մոդը՝ ${mod.name}…` });
+    await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+    const temporary = `${destination}.download`;
+    await fs.promises.writeFile(temporary, bytes);
+    await fs.promises.rm(destination, { force: true });
+    await fs.promises.rename(temporary, destination);
+    return;
+  }
+  const url = new URL(mod.url);
+  const isGithubRelease = url.hostname === 'github.com' && url.pathname.includes('/releases/download/');
+  const isGithubModArchive = url.hostname === 'media.githubusercontent.com'
+    && url.pathname.startsWith('/media/JasonMcRay/InfiTech-1.7/master/mods/1.7.10/');
+  const isCurseForgeFile = url.hostname === 'www.curseforge.com' && /^\/api\/v1\/mods\/\d+\/files\/\d+\/download$/.test(url.pathname);
+  const isForgeCdnFile = url.hostname === 'edge.forgecdn.net' && /^\/files\/\d+\/\d+\/[^/]+\.jar$/i.test(url.pathname);
+  const isMcArchiveFile = url.hostname === 'b2.mcarchive.net'
+    && /^\/file\/mcarchive\/[a-f0-9]{64}\/[^/]+\.jar$/i.test(url.pathname);
+  if (url.protocol !== 'https:' || (!isGithubRelease && !isGithubModArchive && !isCurseForgeFile && !isForgeCdnFile && !isMcArchiveFile)) {
+    throw new Error(`Մոդի ներբեռնման հասցեն հաստատված աղբյուրից չէ (${url.hostname})։`);
+  }
+  try {
+    const existing = await fs.promises.readFile(destination);
+    if (crypto.createHash('sha256').update(existing).digest('hex').toUpperCase() === mod.sha256) return;
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+
+  event?.sender.send('launcher:play-progress', { message: `Ստուգում և ներբեռնում ենք մոդը՝ ${mod.name}…` });
+  const response = await fetch(url, { signal: AbortSignal.timeout(90000), redirect: 'follow' });
+  const finalUrl = new URL(response.url);
+  if (!response.ok) throw new Error(`Մոդը չհաջողվեց ներբեռնել (${response.status})՝ ${mod.name}։`);
+  const allowedFinalHost = finalUrl.hostname === 'github.com'
+    || finalUrl.hostname.endsWith('.githubusercontent.com')
+    || finalUrl.hostname === 'edge.forgecdn.net'
+    || finalUrl.hostname === 'mediafilez.forgecdn.net'
+    || finalUrl.hostname === 'media.forgecdn.net'
+    || finalUrl.hostname === 'www.curseforge.com'
+    || finalUrl.hostname === 'api.curseforge.com'
+    || finalUrl.hostname === 'b2.mcarchive.net';
+  if (finalUrl.protocol !== 'https:' || !allowedFinalHost) {
+    throw new Error(`Մոդի ներբեռնման host-ը հաստատված չէ (${finalUrl.hostname})։`);
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase() !== mod.sha256) {
+    throw new Error(`Մոդի ստուգումը չանցավ՝ ${mod.name}։`);
+  }
+  await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+  const temporary = `${destination}.download`;
+  await fs.promises.writeFile(temporary, bytes);
+  await fs.promises.rm(destination, { force: true });
+  await fs.promises.rename(temporary, destination);
+}
+
+async function removeMatchingFilesRecursively(directory, pattern) {
+  const entries = await fs.promises.readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    const entryPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await removeMatchingFilesRecursively(entryPath, pattern);
+    } else if (entry.isFile() && pattern.test(entry.name)) {
+      await fs.promises.rm(entryPath, { force: true });
+    }
+  }
+}
+
+async function copyDirectoryRecursively(source, destination) {
+  await fs.promises.mkdir(destination, { recursive: true });
+  for (const entry of await fs.promises.readdir(source, { withFileTypes: true })) {
+    const sourcePath = path.join(source, entry.name);
+    const destinationPath = path.join(destination, entry.name);
+    if (entry.isDirectory()) await copyDirectoryRecursively(sourcePath, destinationPath);
+    else if (entry.isFile()) await fs.promises.copyFile(sourcePath, destinationPath);
+  }
+}
+
+async function ensureClientModpack(gameDir, event) {
+  const modsDirectory = path.join(gameDir, 'mods');
+  await fs.promises.mkdir(modsDirectory, { recursive: true });
+  // Old installs may have dependencies in mods/1.7.10; clean those too so
+  // ForgeMultipart is installed once from the pinned modpack manifest.
+  await removeMatchingFilesRecursively(modsDirectory, /^(CodeChickenCore|CodeChickenLib|ForgeMultipart)-.*\.jar$/i);
+  for (const name of await fs.promises.readdir(modsDirectory)) {
+    if (/^worldedit-forge-mc1\.7\.10-.*\.jar$/i.test(name)) {
+      await fs.promises.rm(path.join(modsDirectory, name), { force: true });
+    }
+    if (/^worldeditcuife.*\.jar$/i.test(name)) {
+      await fs.promises.rm(path.join(modsDirectory, name), { force: true });
+    }
+    if ((name.startsWith('CustomMainMenu-MC1.7.10-') || name.startsWith('AW-CustomMainMenu-')) && name.endsWith('.jar')) {
+      await fs.promises.rm(path.join(modsDirectory, name), { force: true });
+    }
+  }
+  for (const mod of CLIENT_MODPACK) {
+    await downloadPinnedClientMod(mod, path.join(modsDirectory, mod.name), event);
+  }
+
+  const questThemeSource = path.join(__dirname, 'assets', 'ArmWorldQuestTheme');
+  const questThemeDestination = path.join(gameDir, 'config', 'betterquesting', 'resources', 'armworld-quest-theme');
+  await copyDirectoryRecursively(questThemeSource, questThemeDestination);
+  const questConfigPath = path.join(gameDir, 'config', 'betterquesting.cfg');
+  try {
+    const questConfig = await fs.promises.readFile(questConfigPath, 'utf8');
+    let themedConfig = questConfig;
+    if (/^\s*S:Theme=.*$/m.test(questConfig)) {
+      themedConfig = questConfig.replace(/^\s*S:Theme=.*$/m, '    S:Theme=armworld:light');
+    } else if (/general\s*\{/.test(questConfig)) {
+      themedConfig = questConfig.replace(/(general\s*\{)/, '$1\n    S:Theme=armworld:light');
+    } else {
+      themedConfig = `${questConfig.trimEnd()}\n\ngeneral {\n    S:Theme=armworld:light\n}\n`;
+    }
+    if (themedConfig !== questConfig) await fs.promises.writeFile(questConfigPath, themedConfig, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      await fs.promises.mkdir(path.dirname(questConfigPath), { recursive: true });
+      await fs.promises.writeFile(questConfigPath, '# Configuration file\n\ngeneral {\n    I:"Max GUI Height"=-1\n    I:"Max GUI Width"=-1\n    B:"Quest Notices"=true\n    S:Theme=armworld:light\n    B:"Use Quest Bookmark"=true\n}\n', 'utf8');
+    } else throw error;
+  }
+
+  const apiUrl = await getApiUrl();
+  const apiPath = apiUrl.pathname.replace(/\/launcher\/?$/, '').replace(/\/$/, '');
+  if (!apiPath || apiPath === apiUrl.pathname.replace(/\/$/, '')) {
+    throw new Error('Կայքի API կարգավորումից skin-ի հասցեն կազմել չհաջողվեց։');
+  }
+  const skinUrl = `${apiUrl.origin}${apiPath}/skin-by-username.php?nickname={nickname}`;
+  const config = {
+    enableSkin: true,
+    enableCape: false,
+    enableAnimation: false,
+    loadlist: [{ name: 'armworld-account-skins', type: 'direct', priority: 100, skin: skinUrl, model: 'auto' }]
+  };
+  const configDirectory = path.join(gameDir, 'config');
+  await fs.promises.mkdir(configDirectory, { recursive: true });
+  const configPath = path.join(configDirectory, 'skinsandcapes.json');
+  const temporary = `${configPath}.${process.pid}.tmp`;
+  await fs.promises.writeFile(temporary, JSON.stringify(config, null, 2));
+  await fs.promises.rename(temporary, configPath);
+}
+
+async function removeIncompatibleLoadingScreen(gameDir) {
+  await fs.promises.rm(path.join(gameDir, 'mods', 'BetterLoadingScreen-1.3.10.jar'), { force: true });
+  await fs.promises.rm(path.join(gameDir, 'config', 'BetterLoadingScreen'), { recursive: true, force: true });
+  const packName = 'AW-TechnoMagicRPG-LoadingScreen.zip';
+  await fs.promises.rm(path.join(gameDir, 'resourcepacks', packName), { force: true });
+
+  const optionsPath = path.join(gameDir, 'options.txt');
+  let options = '';
+  try { options = await fs.promises.readFile(optionsPath, 'utf8'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const lines = options ? options.split(/\r?\n/) : [];
+  const resourcePackLine = lines.findIndex((line) => line.startsWith('resourcePacks:'));
+  if (resourcePackLine >= 0) {
+    try {
+      const parsed = JSON.parse(lines[resourcePackLine].slice('resourcePacks:'.length));
+      const selectedPacks = Array.isArray(parsed)
+        ? parsed.filter((entry) => typeof entry === 'string' && entry !== `file/${packName}`)
+        : ['vanilla'];
+      lines[resourcePackLine] = `resourcePacks:${JSON.stringify(selectedPacks)}`;
+      await fs.promises.writeFile(optionsPath, lines.join('\n'), 'utf8');
+    } catch (_) {}
+  }
+
+  const logoDirectory = path.join(gameDir, 'resources', 'assets', 'minecraft', 'textures', 'gui', 'title');
+  await fs.promises.mkdir(logoDirectory, { recursive: true });
+  await fs.promises.copyFile(
+    path.join(__dirname, 'assets', 'armworld-splash.png'),
+    path.join(logoDirectory, 'armworld-splash.png')
+  );
+  await fs.promises.copyFile(
+    path.join(__dirname, 'assets', 'armworld-mark.png'),
+    path.join(logoDirectory, 'armworld-mark.png')
+  );
+  const splashConfig = [
+    '# ARM WORLD Forge 1.7.10 splash settings',
+    'logoTexture=textures/gui/title/armworld-splash.png',
+    'background=0xF5F7F2',
+    'font=0x1F3328',
+    'barBackground=0xDEE8D2',
+    'barBorder=0xB7C6A4',
+    'rotate=false',
+    'bar=0x9BBC63',
+    'enabled=true',
+    'resourcePackPath=resources',
+    'logoOffset=0',
+    'forgeTexture=textures/gui/title/armworld-mark.png',
+    'fontTexture=textures/font/ascii.png',
+    ''
+  ].join('\n');
+  const configDirectory = path.join(gameDir, 'config');
+  await fs.promises.mkdir(configDirectory, { recursive: true });
+  await fs.promises.writeFile(path.join(configDirectory, 'splash.properties'), splashConfig, 'utf8');
+}
+
+async function ensureNEIOverlayVisible(gameDir) {
+  const configPath = path.join(gameDir, 'config', 'NEI', 'client.cfg');
+  let config;
+  try { config = await fs.promises.readFile(configPath, 'utf8'); }
+  catch (error) { if (error.code === 'ENOENT') return; throw error; }
+  if (/^inventory\.hidden=/m.test(config)) {
+    config = config.replace(/^inventory\.hidden=.*$/m, 'inventory.hidden=false');
+  } else {
+    config = `inventory.hidden=false\n${config}`;
+  }
+  await fs.promises.writeFile(configPath, config, 'utf8');
+}
+
+async function ensureCustomMainMenu(gameDir) {
+  const configDirectory = path.join(gameDir, 'config', 'CustomMainMenu');
+  await fs.promises.mkdir(configDirectory, { recursive: true });
+  await fs.promises.copyFile(
+    path.join(__dirname, 'assets', 'armworld-mainmenu.json'),
+    path.join(configDirectory, 'mainmenu.json')
+  );
+  await fs.promises.copyFile(
+    path.join(__dirname, 'assets', 'AW-CustomMainMenu-1.7.10-1.9.2.jar'),
+    path.join(gameDir, 'mods', 'AW-CustomMainMenu-1.7.10-1.9.2.jar')
+  );
+
+  const optionsPath = path.join(gameDir, 'options.txt');
+  let options = '';
+  try { options = await fs.promises.readFile(optionsPath, 'utf8'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const lines = options ? options.split(/\r?\n/) : [];
+  const resourcePackLine = lines.findIndex((line) => line.startsWith('resourcePacks:'));
+  if (resourcePackLine >= 0) {
+    let packs = [];
+    try {
+      const parsed = JSON.parse(lines[resourcePackLine].slice('resourcePacks:'.length));
+      if (Array.isArray(parsed)) packs = parsed.filter((entry) => typeof entry === 'string');
+    } catch (_) {}
+    packs = packs.filter((entry) => entry !== 'file/AW-Menu-Resources.zip' && entry !== 'file/AW-Menu-Resources');
+    lines[resourcePackLine] = `resourcePacks:${JSON.stringify(packs)}`;
+    await fs.promises.writeFile(optionsPath, lines.join('\n'), 'utf8');
+  }
+}
+
+async function ensureVanillaFiles(gameDir, event) {
+  event?.sender.send('launcher:play-progress', { message: 'Ստուգում ենք Minecraft-ի պաշտոնական տարբերակների ցանկը…' });
+  const manifestResponse = await fetch('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json', {
+    signal: AbortSignal.timeout(30000), redirect: 'error'
+  });
+  if (!manifestResponse.ok) throw new Error('Minecraft-ի պաշտոնական տարբերակների ցանկը հասանելի չէ։');
+  const manifest = await manifestResponse.json();
+  const version = manifest.versions?.find((entry) => entry.id === '1.7.10');
+  if (!version || new URL(version.url).hostname !== 'piston-meta.mojang.com') {
+    throw new Error('Minecraft 1.7.10-ը չգտնվեց Mojang-ի պաշտոնական ցանկում։');
+  }
+  const versionResponse = await fetch(version.url, { signal: AbortSignal.timeout(30000), redirect: 'error' });
+  if (!versionResponse.ok) throw new Error('Minecraft 1.7.10-ի metadata-ն ներբեռնել չհաջողվեց։');
+  const metadata = Buffer.from(await versionResponse.arrayBuffer());
+  if (crypto.createHash('sha1').update(metadata).digest('hex') !== version.sha1) {
+    throw new Error('Minecraft 1.7.10-ի metadata-ի ստուգումը չանցավ։');
+  }
+  const details = JSON.parse(metadata.toString('utf8'));
+  const versionDir = path.join(gameDir, 'versions', '1.7.10');
+  await downloadVerifiedFile(
+    version.url,
+    path.join(versionDir, '1.7.10.json'),
+    version.sha1,
+    metadata.length,
+    'Ներբեռնում ենք Minecraft 1.7.10-ի metadata-ն…',
+    event
+  );
+  await downloadVerifiedFile(
+    details.downloads.client.url,
+    path.join(versionDir, '1.7.10.jar'),
+    details.downloads.client.sha1,
+    details.downloads.client.size,
+    'Ներբեռնում ենք Minecraft 1.7.10-ի client-ը…',
+    event
+  );
+}
+
+ipcMain.handle('launcher:game-status', () => readGameStatus());
+
+async function installForgeClient(event, status) {
+  if (status.installed) return { action: 'ready', version: status.version };
+  const installerUrl = 'https://maven.minecraftforge.net/net/minecraftforge/forge/1.7.10-10.13.4.1614-1.7.10/forge-1.7.10-10.13.4.1614-1.7.10-installer.jar';
+  const installerSha1 = 'fccafccf8ad4ce6d9f008e786b48ff53172bf9de';
+  const installerPath = path.join(status.gameDir, 'forge-1.7.10-10.13.4.1614-1.7.10-installer.jar');
+  let actualSha1 = null;
+  if (fs.existsSync(installerPath)) {
+    actualSha1 = crypto.createHash('sha1').update(await fs.promises.readFile(installerPath)).digest('hex');
+  }
+  if (actualSha1 !== installerSha1) {
+    event.sender.send('launcher:play-progress', { message: 'Ներբեռնում ենք Forge-ի պաշտոնական տեղադրիչը…' });
+    const response = await fetch(installerUrl, { signal: AbortSignal.timeout(60000) });
+    if (!response.ok) throw new Error('Forge-ի տեղադրիչը չհաջողվեց ներբեռնել։ Փորձիր ավելի ուշ։');
+    const installer = Buffer.from(await response.arrayBuffer());
+    if (installer.length > 30 * 1024 * 1024) throw new Error('Ներբեռնված ֆայլի չափը սպասվածից մեծ է։');
+    actualSha1 = crypto.createHash('sha1').update(installer).digest('hex');
+    if (actualSha1 !== installerSha1) throw new Error('Forge-ի տեղադրիչի ստուգումը չանցավ։ Ֆայլը չեմ գործարկի։');
+    await fs.promises.writeFile(installerPath, installer);
+  }
+
+  event.sender.send('launcher:play-progress', { message: 'Կարգավորում ենք Forge 1.7.10-ի պրոֆիլը…' });
+  const installer = await fs.promises.readFile(installerPath);
+  const installProfile = JSON.parse(extractZipEntry(installer, 'install_profile.json').toString('utf8'));
+  const versionInfo = installProfile.versionInfo;
+  if (versionInfo?.id !== FORGE_VERSION_ID || versionInfo.inheritsFrom !== '1.7.10') {
+    throw new Error('Forge-ի տեղադրիչի 1.7.10 տարբերակը սպասվածի հետ չի համընկնում։');
+  }
+  const versionDirectory = path.join(status.gameDir, 'versions', FORGE_VERSION_ID);
+  await fs.promises.mkdir(versionDirectory, { recursive: true });
+  await fs.promises.writeFile(path.join(versionDirectory, `${FORGE_VERSION_ID}.json`), JSON.stringify(versionInfo, null, 2));
+
+  const coordinate = String(installProfile.install?.path || '').split(':');
+  if (coordinate.length !== 3) throw new Error('Forge-ի տեղադրիչում գրադարանը գտնել չհաջողվեց։');
+  const [group, artifact, version] = coordinate;
+  const relativeLibraryPath = path.join('libraries', ...group.split('.'), artifact, version, `${artifact}-${version}.jar`);
+  const libraryPath = path.join(status.gameDir, relativeLibraryPath);
+  const universalJar = extractZipEntry(installer, installProfile.install.filePath);
+  await fs.promises.mkdir(path.dirname(libraryPath), { recursive: true });
+  await fs.promises.writeFile(libraryPath, universalJar);
+  await selectForgeProfile(status.gameDir);
+  return { action: 'ready', version: FORGE_VERSION_ID };
+}
+
+function extractZipEntry(archive, wantedName) {
+  let eocd = -1;
+  for (let offset = archive.length - 22; offset >= Math.max(0, archive.length - 65557); offset -= 1) {
+    if (archive.readUInt32LE(offset) === 0x06054b50) { eocd = offset; break; }
+  }
+  if (eocd < 0) throw new Error('Ներբեռնված Forge ֆայլի կառուցվածքը սխալ է։');
+  const entryCount = archive.readUInt16LE(eocd + 10);
+  let cursor = archive.readUInt32LE(eocd + 16);
+  for (let index = 0; index < entryCount; index += 1) {
+    if (archive.readUInt32LE(cursor) !== 0x02014b50) throw new Error('Forge ֆայլի բովանդակությունը կարդալ չհաջողվեց։');
+    const method = archive.readUInt16LE(cursor + 10);
+    const compressedSize = archive.readUInt32LE(cursor + 20);
+    const nameLength = archive.readUInt16LE(cursor + 28);
+    const extraLength = archive.readUInt16LE(cursor + 30);
+    const commentLength = archive.readUInt16LE(cursor + 32);
+    const localOffset = archive.readUInt32LE(cursor + 42);
+    const name = archive.toString('utf8', cursor + 46, cursor + 46 + nameLength);
+    if (name === wantedName) {
+      const localNameLength = archive.readUInt16LE(localOffset + 26);
+      const localExtraLength = archive.readUInt16LE(localOffset + 28);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      const compressed = archive.subarray(dataStart, dataStart + compressedSize);
+      if (method === 0) return Buffer.from(compressed);
+      if (method === 8) return zlib.inflateRawSync(compressed);
+      throw new Error('Forge ֆայլի սեղմման ձևաչափը չի աջակցվում։');
+    }
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  throw new Error(`Forge ֆայլում չգտնվեց ${wantedName} տվյալը։`);
+}
+
+async function selectForgeProfile(gameDir) {
+  const profilesPath = path.join(gameDir, 'launcher_profiles.json');
+  let profiles = { profiles: {}, settings: {}, version: 3 };
+  try { profiles = { ...profiles, ...JSON.parse(await fs.promises.readFile(profilesPath, 'utf8')) }; }
+  catch (error) { if (error.code !== 'ENOENT') throw new Error('Minecraft-ի պրոֆիլների ֆայլը կարդալ չհաջողվեց։'); }
+  profiles.profiles = profiles.profiles || {};
+  profiles.profiles['ARM WORLD Forge'] = {
+    name: 'ARM WORLD Forge',
+    type: 'custom',
+    lastVersionId: FORGE_VERSION_ID,
+    gameDir
+  };
+  profiles.selectedProfile = 'ARM WORLD Forge';
+  const tempPath = `${profilesPath}.tmp`;
+  await fs.promises.writeFile(tempPath, JSON.stringify(profiles, null, 2));
+  await fs.promises.rename(tempPath, profilesPath);
+}
+
+function libraryApplies(library) {
+  if (library.clientreq === false || library.rules == null) return library.clientreq !== false;
+  let allowed = false;
+  for (const rule of library.rules) {
+    const osRule = rule.os;
+    if (osRule && osRule.name && osRule.name !== 'windows') continue;
+    if (osRule?.arch && osRule.arch !== (process.arch === 'x64' ? 'x86_64' : 'x86')) continue;
+    if (rule.features && Object.values(rule.features).some(Boolean)) continue;
+    allowed = rule.action === 'allow';
+  }
+  return allowed;
+}
+
+function getLibraryArtifact(library) {
+  const artifact = library.downloads?.artifact;
+  if (artifact?.path && artifact?.url) return artifact;
+  if (library.natives && !artifact) return null;
+  const coordinate = String(library.name || '').split('@')[0].split(':');
+  if (coordinate.length < 3) return null;
+  const [group, name, version, classifier] = coordinate;
+  const relativePath = path.posix.join(group.replace(/\./g, '/'), name, version, `${name}-${version}${classifier ? `-${classifier}` : ''}.jar`);
+  const base = String(library.url || 'https://libraries.minecraft.net/').replace(/\/?$/, '/');
+  return { path: relativePath, url: new URL(relativePath, base).toString() };
+}
+
+async function prepareLibraries(gameDir, vanilla, forge, event) {
+  // Forge may intentionally replace a vanilla dependency (for example Guava 15 with 17).
+  // Put Forge's libraries first so Java resolves the versions required by Forge.
+  const libraries = [...(forge.libraries || []), ...(vanilla.libraries || [])].filter(libraryApplies);
+  const nativeDirectory = path.join(gameDir, 'versions', FORGE_VERSION_ID, 'natives');
+  await fs.promises.mkdir(nativeDirectory, { recursive: true });
+  const artifacts = [];
+  const seenPaths = new Set();
+  for (const library of libraries) {
+    const artifact = getLibraryArtifact(library);
+    if (artifact?.path && !seenPaths.has(artifact.path)) {
+      seenPaths.add(artifact.path);
+      artifacts.push({ ...artifact, native: false });
+    }
+    const nativeClassifier = library.natives?.windows?.replace('${arch}', process.arch === 'x64' ? '64' : '32');
+    const nativeArtifact = nativeClassifier && library.downloads?.classifiers?.[nativeClassifier];
+    if (nativeArtifact?.path && !seenPaths.has(nativeArtifact.path)) {
+      seenPaths.add(nativeArtifact.path);
+      artifacts.push({ ...nativeArtifact, native: true });
+    }
+  }
+
+  let next = 0;
+  let complete = 0;
+  const workers = Array.from({ length: Math.min(8, artifacts.length) }, async () => {
+    while (next < artifacts.length) {
+      const artifact = artifacts[next++];
+      const destination = path.join(gameDir, 'libraries', artifact.path);
+      await downloadVerifiedFile(artifact.url, destination, artifact.sha1, artifact.size, '', event);
+      if (artifact.native) extractNativeJar(await fs.promises.readFile(destination), nativeDirectory);
+      complete += 1;
+      event.sender.send('launcher:play-progress', { message: `Ստուգում ենք խաղի գրադարանները՝ ${complete}/${artifacts.length}…` });
+    }
+  });
+  await Promise.all(workers);
+  return {
+    classpath: artifacts.filter((artifact) => !artifact.native).map((artifact) => path.join(gameDir, 'libraries', artifact.path)),
+    nativeDirectory
+  };
+}
+
+function extractNativeJar(archive, destination) {
+  let eocd = -1;
+  for (let offset = archive.length - 22; offset >= Math.max(0, archive.length - 65557); offset -= 1) {
+    if (archive.readUInt32LE(offset) === 0x06054b50) { eocd = offset; break; }
+  }
+  if (eocd < 0) throw new Error('Խաղի native գրադարանի կառուցվածքը սխալ է։');
+  let cursor = archive.readUInt32LE(eocd + 16);
+  const entryCount = archive.readUInt16LE(eocd + 10);
+  for (let index = 0; index < entryCount; index += 1) {
+    if (archive.readUInt32LE(cursor) !== 0x02014b50) throw new Error('Խաղի native գրադարանը կարդալ չհաջողվեց։');
+    const method = archive.readUInt16LE(cursor + 10);
+    const compressedSize = archive.readUInt32LE(cursor + 20);
+    const nameLength = archive.readUInt16LE(cursor + 28);
+    const extraLength = archive.readUInt16LE(cursor + 30);
+    const commentLength = archive.readUInt16LE(cursor + 32);
+    const localOffset = archive.readUInt32LE(cursor + 42);
+    const name = archive.toString('utf8', cursor + 46, cursor + 46 + nameLength);
+    if (/\.dll$/i.test(name)) {
+      const localNameLength = archive.readUInt16LE(localOffset + 26);
+      const localExtraLength = archive.readUInt16LE(localOffset + 28);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      const compressed = archive.subarray(dataStart, dataStart + compressedSize);
+      const contents = method === 0 ? Buffer.from(compressed) : method === 8 ? zlib.inflateRawSync(compressed) : null;
+      if (!contents) throw new Error('Native գրադարանի սեղմման ձևաչափը չի աջակցվում։');
+      const nativePath = path.join(destination, path.basename(name));
+      try {
+        if (fs.readFileSync(nativePath).equals(contents)) {
+          cursor += 46 + nameLength + extraLength + commentLength;
+          continue;
+        }
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      try {
+        fs.writeFileSync(nativePath, contents);
+      } catch (error) {
+        if (error.code === 'EBUSY' || error.code === 'EPERM') {
+          throw new Error(`Խաղը պահում է ${path.basename(name)} ֆայլը։ Փակիր Minecraft-ը և փորձիր կրկին։`);
+        }
+        throw error;
+      }
+    }
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+}
+
+async function prepareAssets(gameDir, vanilla, event) {
+  const index = vanilla.assetIndex;
+  if (!index?.url || !index.id) throw new Error('Minecraft-ի asset ցանկը բացակայում է։');
+  const indexPath = path.join(gameDir, 'assets', 'indexes', `${index.id}.json`);
+  let bytes = null;
+  try {
+    const existing = await fs.promises.readFile(indexPath);
+    if (crypto.createHash('sha1').update(existing).digest('hex') === index.sha1) bytes = existing;
+  } catch {}
+  if (!bytes) {
+    const indexUrl = new URL(index.url);
+    if (indexUrl.protocol !== 'https:' || !['piston-meta.mojang.com', 'launchermeta.mojang.com'].includes(indexUrl.hostname)) {
+      throw new Error('Խաղի asset ցանկի հասցեն պաշտոնական աղբյուրից չէ։');
+    }
+    const response = await fetch(indexUrl, { signal: AbortSignal.timeout(30000), redirect: 'error' });
+    if (!response.ok) throw new Error('Խաղի asset ցանկը ներբեռնել չհաջողվեց։');
+    bytes = Buffer.from(await response.arrayBuffer());
+    if (crypto.createHash('sha1').update(bytes).digest('hex') !== index.sha1) throw new Error('Խաղի asset ցանկի ստուգումը չանցավ։');
+    await fs.promises.mkdir(path.dirname(indexPath), { recursive: true });
+    await fs.promises.writeFile(indexPath, bytes);
+  }
+  const assets = JSON.parse(bytes.toString('utf8'));
+  const entries = Object.entries(assets.objects || {});
+  let next = 0;
+  let complete = 0;
+  const workers = Array.from({ length: Math.min(10, entries.length) }, async () => {
+    while (next < entries.length) {
+      const [name, asset] = entries[next++];
+      const hash = asset.hash;
+      const url = `https://resources.download.minecraft.net/${hash.slice(0, 2)}/${hash}`;
+      await downloadVerifiedFile(url, path.join(gameDir, 'assets', 'objects', hash.slice(0, 2), hash), hash, asset.size, '', event);
+      complete += 1;
+      if (complete % 50 === 0 || complete === entries.length) {
+        event.sender.send('launcher:play-progress', { message: `Ներբեռնում ենք խաղի ռեսուրսները՝ ${complete}/${entries.length}…` });
+      }
+    }
+  });
+  await Promise.all(workers);
+}
+
+function offlineUuid(username) {
+  const bytes = crypto.createHash('md5').update(`OfflinePlayer:${username}`, 'utf8').digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x30;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function buildGameArguments(version, username, gameDir, assetsDirectory, nativeDirectory, classpath) {
+  const separator = process.platform === 'win32' ? ';' : ':';
+  const jarPath = path.join(gameDir, 'versions', '1.7.10', '1.7.10.jar');
+  const args = ['-Xmx2G', `-Djava.library.path=${nativeDirectory}`, '-cp', [jarPath, ...classpath].join(separator), version.mainClass];
+  const replacements = {
+    '${auth_player_name}': username,
+    '${version_name}': FORGE_VERSION_ID,
+    '${game_directory}': gameDir,
+    '${assets_root}': path.join(gameDir, 'assets'),
+    '${assets_index_name}': version.assets || '1.7.10',
+    '${auth_uuid}': offlineUuid(username),
+    '${auth_access_token}': '0',
+    '${user_type}': 'legacy',
+    '${user_properties}': '{}'
+  };
+  const launchString = String(version.minecraftArguments || '');
+  const gameArgs = launchString.match(/(?:[^\s"]+|"[^"]*")+/g)?.map((part) => part.replace(/^"|"$/g, '')) || [];
+  return [...args, ...gameArgs.map((arg) => arg.replace(/\$\{[^}]+\}/g, (key) => {
+    if (key === '${assets_root}') return assetsDirectory;
+    return replacements[key] ?? '';
+  }))];
+}
+
+ipcMain.handle('launcher:play', async (event) => {
+  if (!accessToken) throw new Error('Նախ մուտք գործիր ARM WORLD կայքի հաշվով։');
+  if (activeGameProcess && activeGameProcess.exitCode == null && activeGameProcess.signalCode == null) {
+    return { action: 'already-running' };
+  }
+  if (!playerUsername || !/^[A-Za-z0-9_]{3,16}$/.test(playerUsername)) {
+    throw new Error('Կայքի օգտանունը Minecraft-ի համար պետք է լինի 3–16 լատինատառ նշան՝ տառեր, թվեր կամ _։');
+  }
+  const gameDir = getGameDir();
+  await ensureVanillaFiles(gameDir, event);
+  const status = await readGameStatus();
+  if (!status.java8Available) throw new Error('Minecraft 1.7.10-ի համար Java 8-ը հասանելի չէ։');
+  if (!status.installed) {
+    const installed = await installForgeClient(event, status);
+    const updatedStatus = await readGameStatus();
+    if (!updatedStatus.installed) throw new Error('Forge 1.7.10-ը չտեղադրվեց ամբողջությամբ։');
+    await selectForgeProfile(updatedStatus.gameDir);
+    status.version = installed.version;
+  } else {
+    await selectForgeProfile(status.gameDir);
+  }
+  const vanillaPath = path.join(gameDir, 'versions', '1.7.10', '1.7.10.json');
+  const forgePath = path.join(gameDir, 'versions', FORGE_VERSION_ID, `${FORGE_VERSION_ID}.json`);
+  const vanilla = JSON.parse(await fs.promises.readFile(vanillaPath, 'utf8'));
+  const forge = JSON.parse(await fs.promises.readFile(forgePath, 'utf8'));
+  await ensureClientModpack(gameDir, event);
+  await removeIncompatibleLoadingScreen(gameDir);
+  await ensureNEIOverlayVisible(gameDir);
+  await ensureCustomMainMenu(gameDir);
+  await prepareAssets(gameDir, vanilla, event);
+  const prepared = await prepareLibraries(gameDir, vanilla, forge, event);
+  const args = buildGameArguments(forge, playerUsername, gameDir, path.join(gameDir, 'assets'), prepared.nativeDirectory, prepared.classpath);
+  event.sender.send('launcher:play-progress', { message: 'Գործարկում ենք AW-TechnoMagicRPG 1.7.10-ը…' });
+  const gameProcess = spawn('javaw', args, {
+    cwd: gameDir,
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: false
+  });
+  gameProcess.once('exit', (code) => {
+    if (activeGameProcess === gameProcess) activeGameProcess = null;
+    if (code !== 0) event.sender.send('launcher:game-exit', {
+      code,
+      logPath: path.join(gameDir, 'logs', 'latest.log')
+    });
+  });
+  await new Promise((resolve, reject) => {
+    gameProcess.once('error', () => reject(new Error('Չհաջողվեց գործարկել Minecraft-ը։ Համոզվիր, որ Java 8-ը տեղադրված է։')));
+    gameProcess.once('spawn', resolve);
+  });
+  activeGameProcess = gameProcess;
+  if (gameProcess.exitCode != null || gameProcess.signalCode != null) activeGameProcess = null;
+  gameProcess.unref();
+  BrowserWindow.getAllWindows().forEach((window) => window.close());
+  return { action: 'game-launch', username: playerUsername };
+});
+
+ipcMain.handle('launcher:open-site', async () => {
+  await shell.openExternal('http://armworld.mywebcommunity.org/');
+});
+
+function encodeVarInt(value) {
+  const bytes = [];
+  do {
+    let byte = value & 0x7f;
+    value >>>= 7;
+    if (value !== 0) byte |= 0x80;
+    bytes.push(byte);
+  } while (value !== 0);
+  return Buffer.from(bytes);
+}
+
+function encodeString(value) {
+  const content = Buffer.from(value, 'utf8');
+  return Buffer.concat([encodeVarInt(content.length), content]);
+}
+
+function readVarInt(buffer, offset = 0) {
+  let value = 0;
+  let position = offset;
+  let byte;
+  do {
+    if (position >= buffer.length || position - offset > 4) return null;
+    byte = buffer[position++];
+    value |= (byte & 0x7f) << (7 * (position - offset - 1));
+  } while (byte & 0x80);
+  return { value, next: position };
+}
+
+function getLocalServerStatus() {
+  return new Promise((resolve) => {
+    const connect = (endpoint) => {
+    const socket = net.createConnection({ host: endpoint.host, port: endpoint.port });
+    let received = Buffer.alloc(0);
+    let handshakeSent = false;
+    let completed = false;
+    const finish = (result) => {
+      if (completed) return;
+      completed = true;
+      socket.destroy();
+      resolve(result);
+    };
+
+    socket.setTimeout(2500, () => finish({ online: false }));
+    socket.on('error', () => finish({ online: false }));
+    socket.on('connect', () => {
+      const host = encodeString(GAME_SERVER_HOST);
+      const handshake = Buffer.concat([
+        // Minecraft 1.7.10 uses protocol version 5 for server-list status pings.
+        Buffer.from([0x00]), encodeVarInt(5), host,
+        Buffer.from([(endpoint.port >> 8) & 0xff, endpoint.port & 0xff]), encodeVarInt(1)
+      ]);
+      socket.write(Buffer.concat([encodeVarInt(handshake.length), handshake, Buffer.from([0x01, 0x00])]));
+      handshakeSent = true;
+    });
+    socket.on('data', (chunk) => {
+      received = Buffer.concat([received, chunk]);
+      if (!handshakeSent) return;
+      const packetLength = readVarInt(received);
+      if (!packetLength || received.length < packetLength.next + packetLength.value) return;
+      const packet = received.subarray(packetLength.next, packetLength.next + packetLength.value);
+      const packetId = readVarInt(packet);
+      if (!packetId || packetId.value !== 0) return finish({ online: false });
+      const jsonLength = readVarInt(packet, packetId.next);
+      if (!jsonLength || packet.length < jsonLength.next + jsonLength.value) return finish({ online: false });
+      try {
+        const status = JSON.parse(packet.toString('utf8', jsonLength.next, jsonLength.next + jsonLength.value));
+        finish({
+          online: true,
+          playersOnline: Number(status.players?.online) || 0,
+          playersMax: Number(status.players?.max) || 0,
+          description: typeof status.description === 'string' ? status.description : status.description?.text || ''
+        });
+      } catch {
+        finish({ online: false });
+      }
+    });
+    };
+    dns.resolveSrv(`_minecraft._tcp.${GAME_SERVER_HOST}`).then((records) => {
+      records.sort((a, b) => a.priority - b.priority || b.weight - a.weight);
+      const record = records.find((entry) => entry.name && entry.port > 0);
+      if (!record) throw new Error('No Minecraft SRV record.');
+      connect({ host: record.name.replace(/\.$/, ''), port: record.port });
+    }).catch(() => connect({ host: GAME_SERVER_HOST, port: GAME_SERVER_PORT }));
+  });
+}
+
+async function getServerStatus() {
+  try {
+    const apiUrl = await getApiUrl();
+    const statusUrl = new URL('/api/server-status.php?server=armworld', apiUrl.origin);
+    const response = await fetch(statusUrl, { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || typeof data.online !== 'boolean') throw new Error('Server status endpoint returned an invalid response.');
+    return {
+      online: data.online,
+      playersOnline: Number(data.playersOnline) || 0,
+      playersMax: Number(data.playersMax) || 0
+    };
+  } catch {
+    // Keep a direct TCP check as a fallback when the website status API is temporarily unavailable.
+    return getLocalServerStatus();
+  }
+}
+
+ipcMain.handle('launcher:server-status', () => getServerStatus());
+
+app.whenReady().then(() => {
+  createWindow();
+  if (app.isPackaged) setTimeout(() => autoUpdater.checkForUpdates().catch((error) => publishLauncherUpdateStatus(`Թարմացումը ստուգել չհաջողվեց․ ${error.message}`, 'error')), 5000);
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+

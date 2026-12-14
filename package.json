@@ -1,0 +1,67 @@
+{
+  "name": "armworld-launcher",
+  "version": "0.2.26",
+  "private": true,
+  "description": "Desktop launcher for AW-TechnoMagicRPG 1.7.10",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "package:win": "electron-builder --win nsis",
+    "package:win:portable": "electron-builder --win portable",
+    "package:win:dir": "electron-builder --win --dir"
+  },
+  "build": {
+    "appId": "am.armworld.launcher",
+    "productName": "ARM WORLD Launcher",
+    "toolsets": {
+      "nsis": "0.0.0"
+    },
+    "directories": {
+      "output": "release-custom-main-menu-asar-fix"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "electronDownload": {
+      "cache": ".electron-build-cache"
+    },
+    "electronDist": "node_modules/electron/dist",
+    "win": {
+      "icon": "src/assets/armworld.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ARM-WORLD-Launcher-${version}-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ARM WORLD Launcher"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "artakhovhannisyan973",
+      "repo": "armworld-launcher",
+      "releaseType": "release"
+    }
+  },
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "allowScripts": {
+    "electron@34.5.8": true
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  }
+}

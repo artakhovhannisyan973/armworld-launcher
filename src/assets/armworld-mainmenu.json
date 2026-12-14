@@ -1,0 +1,123 @@
+{
+  "images": {
+    "armworldHeader": {
+      "image": "custommainmenu:textures/gui/aw-header.png",
+      "posX": -140,
+      "posY": 20,
+      "width": 280,
+      "height": 56,
+      "alignment": "top_center"
+    }
+  },
+  "buttons": {
+    "joinServer": {
+      "text": "",
+      "posX": -185,
+      "posY": -72,
+      "width": 180,
+      "height": 24,
+      "imageWidth": 192,
+      "imageHeight": 24,
+      "texture": "custommainmenu:textures/gui/aw-button-join.png",
+      "normalTextColor": 2046760,
+      "hoverTextColor": 4944214,
+      "shadow": false,
+      "alignment": "bottom_center",
+      "action": {
+        "type": "connectToServer",
+        "ip": "cheerleader-kona.tun.ply.gg"
+      }
+    },
+    "singleplayer": {
+      "text": "",
+      "posX": 5,
+      "posY": -72,
+      "width": 180,
+      "height": 24,
+      "imageWidth": 192,
+      "imageHeight": 24,
+      "texture": "custommainmenu:textures/gui/aw-button-single.png",
+      "normalTextColor": 2046760,
+      "hoverTextColor": 4944214,
+      "shadow": false,
+      "alignment": "bottom_center",
+      "action": {
+        "type": "openGui",
+        "gui": "singleplayer"
+      }
+    },
+    "options": {
+      "text": "",
+      "posX": -185,
+      "posY": -40,
+      "width": 180,
+      "height": 24,
+      "imageWidth": 192,
+      "imageHeight": 24,
+      "texture": "custommainmenu:textures/gui/aw-button-options.png",
+      "normalTextColor": 2046760,
+      "hoverTextColor": 4944214,
+      "shadow": false,
+      "alignment": "bottom_center",
+      "action": {
+        "type": "openGui",
+        "gui": "options"
+      }
+    },
+    "language": {
+      "text": "",
+      "posX": 5,
+      "posY": -40,
+      "width": 180,
+      "height": 24,
+      "imageWidth": 192,
+      "imageHeight": 24,
+      "texture": "custommainmenu:textures/gui/aw-button-language.png",
+      "normalTextColor": 2046760,
+      "hoverTextColor": 4944214,
+      "shadow": false,
+      "alignment": "bottom_center",
+      "action": {
+        "type": "openGui",
+        "gui": "languages"
+      }
+    }
+  },
+  "texts": {
+    "welcome": {
+      "text": "\u0414\u043e\u0431\u0440\u043e \u043f\u043e\u0436\u0430\u043b\u043e\u0432\u0430\u0442\u044c!",
+      "posX": 0,
+      "posY": -10,
+      "fontSize": 2.0,
+      "color": 2434861,
+      "hoverColor": 2434861,
+      "shadow": false,
+      "alignment": "center",
+      "anchor": "middle"
+    },
+    "tagline": {
+      "text": "\u0422\u0435\u0445\u043d\u043e\u043b\u043e\u0433\u0438\u0438  \u2022  \u041c\u0430\u0433\u0438\u044f  \u2022  \u041f\u0440\u0438\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f",
+      "posX": 0,
+      "posY": 20,
+      "fontSize": 1.3,
+      "color": 4944214,
+      "hoverColor": 4944214,
+      "shadow": false,
+      "alignment": "center",
+      "anchor": "middle"
+    }
+  },
+  "other": {
+    "panorama": {
+      "images": "minecraft:textures/gui/title/background/panorama_%c.png",
+      "animate": true,
+      "animationSpeed": 1,
+      "blur": true,
+      "gradient": true
+    },
+    "background": {
+      "image": "custommainmenu:textures/gui/aw-background.png",
+      "mode": "fill"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "resourceLocation": "armworld:textures/gui/armworld-mark.png",
+    "positionType": "CENTER",
+    "type": "STATIC",
+    "texture": { "x": 0, "y": 0, "width": 250, "height": 250 },
+    "position": { "x": 0, "y": -58, "width": 126, "height": 126 },
+    "comment": "ARM WORLD mark"
+  },
+  {
+    "resourceLocation": "textures/font/ascii.png",
+    "positionType": "CENTER",
+    "type": "STATIC_TEXT",
+    "position": { "x": 0, "y": 42, "width": 0, "height": 0 },
+    "colour": "E9F1DF",
+    "text": "AW-TechnoMagicRPG 1.7.10",
+    "comment": "Server pack title"
+  },
+  {
+    "resourceLocation": "textures/font/ascii.png",
+    "positionType": "BOTTOM_CENTER",
+    "type": "DYNAMIC_TEXT_PERCENTAGE",
+    "position": { "x": 0, "y": -34, "width": 0, "height": 0 },
+    "colour": "B9D88D",
+    "comment": "Overall loading percentage"
+  },
+  {
+    "resourceLocation": "armworld:textures/gui/loading-bar.png",
+    "positionType": "BOTTOM_CENTER",
+    "type": "STATIC",
+    "texture": { "x": 0, "y": 8, "width": 256, "height": 8 },
+    "position": { "x": 0, "y": -12, "width": 0, "height": 8 },
+    "colour": "29382E",
+    "comment": "Full-width loading track"
+  },
+  {
+    "resourceLocation": "armworld:textures/gui/loading-bar.png",
+    "positionType": "BOTTOM_CENTER",
+    "type": "DYNAMIC_PERCENTAGE",
+    "texture": { "x": 0, "y": 0, "width": 256, "height": 8 },
+    "position": { "x": 0, "y": -12, "width": 0, "height": 8 },
+    "colour": "B9D88D",
+    "comment": "One progress bar from 0 to 100 percent"
+  },
+  {
+    "type": "CLEAR_COLOUR",
+    "colour": "111A15",
+    "comment": "ARM WORLD dark green background"
+  }
+]

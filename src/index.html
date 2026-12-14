@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="hy">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f8f2" />
+    <title>ARM WORLD Launcher</title>
+    <link rel="icon" type="image/png" href="./assets/armworld-mark.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <aside class="art-panel" aria-label="Minecraft աշխարհի նկարազարդում">
+        <div class="brand"><img class="brand-mark" src="./assets/armworld-mark.png" alt="" /><span>ARM<span class="brand-light">WORLD</span></span></div>
+        <div class="scene" aria-hidden="true">
+          <div class="sun"></div>
+          <div class="mountain mountain-back"></div>
+          <div class="mountain mountain-front"></div>
+          <div class="ground"></div>
+          <div class="block block-one"></div>
+          <div class="block block-two"></div>
+          <div class="block block-three"></div>
+          <div class="tree tree-one"><i></i><b></b></div>
+          <div class="tree tree-two"><i></i><b></b></div>
+          <div class="pixel-star star-one"></div><div class="pixel-star star-two"></div>
+        </div>
+        <div class="art-caption"><span class="eyebrow">ՔՈ ԱՇԽԱՐՀԸ ՍՊԱՍՈՒՄ Է</span><p>Վերադարձ դեպի<br /><strong>հին լավ ժամանակները։</strong></p></div>
+        <span class="build-tag">JAVA EDITION <i></i> 1.7.10</span>
+      </aside>
+
+      <section class="content-panel">
+        <div class="topline"><span class="online-dot" id="serverDot"></span> <span id="serverLabel">ՍԵՐՎԵՐԸ ՍՏՈՒԳՎՈՒՄ Է</span></div>
+        <p class="update-status hidden" id="launcherUpdateStatus" role="status" aria-live="polite"></p>
+        <div class="form-wrap" id="loginView">
+          <div class="section-label">ԲԱՐԻ ԳԱԼՈՒՍՏ</div>
+          <h1>Մուտք գործիր<br />քո աշխարհը։</h1>
+          <p class="intro">Մուտքագրիր կայքի քո հաշվի տվյալները՝ խաղալու համար։</p>
+          <form id="loginForm">
+            <label for="username">Օգտանուն</label>
+            <div class="input-wrap"><span class="input-icon">◈</span><input id="username" name="username" autocomplete="username" placeholder="Քո օգտանունը" required minlength="3" maxlength="32" /></div>
+            <div class="password-label"><label for="password">Գաղտնաբառ</label><a href="#" id="forgotLink">Մոռացե՞լ ես</a></div>
+            <div class="input-wrap"><span class="input-icon">▣</span><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Քո գաղտնաբառը" required minlength="1" /><button class="show-password" type="button" id="togglePassword" aria-label="Ցույց տալ գաղտնաբառը">◉</button></div>
+            <label class="remember-option" for="rememberMe"><input id="rememberMe" name="rememberMe" type="checkbox" checked /><span>Հիշել ինձ</span></label>
+            <small class="remember-hint">Միացված լինելու դեպքում հաջորդ բացելիս ինքնաշխատ մուտք կլինի։</small>
+            <div class="message" id="message" role="status" aria-live="polite"></div>
+            <button class="submit-button" id="submitButton" type="submit"><span>ՄՈՒՏՔ ԳՈՐԾԵԼ</span><span class="button-arrow">↗</span></button>
+          </form>
+          <p class="signup">Դեռ հաշիվ չունե՞ս։ <a href="#" id="signupLink">Ստեղծիր կայքում</a></p>
+        </div>
+        <div class="form-wrap welcome hidden" id="welcomeView">
+          <div class="section-label">ՀԱՇԻՎԸ ՀԱՍՏԱՏՎԱԾ Է</div>
+          <h1>Բարի գալուստ,<br /><span id="profileName"></span>։</h1>
+          <p class="intro">Կայքի հաշիվը միացված է։ Խաղալիս լաունչերը կստուգի ու կտեղադրի AW-TechnoMagicRPG-ի անհրաժեշտ մոդերը։</p>
+          <p class="session-note" id="sessionNote" role="status"></p>
+          <div class="server-card"><div><small>ՏԵՂԱԿԱՆ ՍԵՐՎԵՐ</small><strong id="serverState">ՍՏՈՒԳՈՒՄ…</strong></div><span id="playerCount">— / — խաղացող</span><button id="refreshServer" type="button" aria-label="Թարմացնել սերվերի վիճակը">↻</button></div>
+          <div class="version-card"><span class="version-icon">▦</span><div><small>ՍԵՐՎԵՐԻ ՀԱՎԱՔԱԾՈՒ</small><strong>AW-TechnoMagicRPG 1.7.10</strong></div><span class="version-status" id="gameStatus">ՍՏՈՒԳՈՒՄ…</span></div>
+          <p class="game-hint" id="gameHint" role="status"></p>
+          <button class="submit-button" id="playButton" type="button"><span>ԽԱՂԱԼ</span><span class="button-arrow">▶</span></button>
+          <button class="logout-button" id="websiteButton" type="button">Բացել ARM WORLD կայքը</button>
+          <button class="logout-button" id="logoutButton" type="button">Դուրս գալ</button>
+        </div>
+        <footer><span>© ARM WORLD</span><span class="footer-links"><a href="#" id="rulesLink">Կանոններ</a><b>·</b><a href="#" id="siteLink">Կայք</a></span></footer>
+      </section>
+    </main>
+    <script src="./renderer.js"></script>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+[
+  {
+    "themeParent": "bq_standard:light",
+    "themeName": "ARM WORLD Light",
+    "themeID": "armworld:light",
+    "colors": {
+      "betterquesting:text_header": { "colorType": "betterquesting:color_static", "color": "FF26362C" },
+      "betterquesting:text_main": { "colorType": "betterquesting:color_static", "color": "FF334238" },
+      "betterquesting:gui_divider": { "colorType": "betterquesting:color_static", "color": "FFB9CCA7" },
+      "betterquesting:grid_major": { "colorType": "betterquesting:color_static", "color": "FFDCE8D3" },
+      "betterquesting:grid_minor": { "colorType": "betterquesting:color_static", "color": "FFF0F5EC" },
+      "betterquesting:quest_line_locked": { "colorType": "betterquesting:color_static", "color": "FFB8C3B2" },
+      "betterquesting:quest_line_unlocked": { "colorType": "betterquesting:color_pulse", "period": 1.0, "phase": 0.0, "color1": { "colorType": "betterquesting:color_static", "color": "FFB5D88A" }, "color2": { "colorType": "betterquesting:color_static", "color": "FF7FA64C" } },
+      "betterquesting:quest_line_pending": { "colorType": "betterquesting:color_static", "color": "FF90B75F" },
+      "betterquesting:quest_line_complete": { "colorType": "betterquesting:color_static", "color": "FF6E9948" },
+      "betterquesting:quest_icon_locked": { "colorType": "betterquesting:color_static", "color": "FF9AA596" },
+      "betterquesting:quest_icon_unlocked": { "colorType": "betterquesting:color_static", "color": "FF88AE52" },
+      "betterquesting:quest_icon_pending": { "colorType": "betterquesting:color_static", "color": "FFB1CF7D" },
+      "betterquesting:quest_icon_complete": { "colorType": "betterquesting:color_static", "color": "FF6E9948" }
+    }
+  }
+]

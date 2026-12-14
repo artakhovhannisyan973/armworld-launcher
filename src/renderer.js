@@ -1,0 +1,163 @@
+const loginView = document.getElementById('loginView');
+const welcomeView = document.getElementById('welcomeView');
+const form = document.getElementById('loginForm');
+const message = document.getElementById('message');
+const submitButton = document.getElementById('submitButton');
+const passwordInput = document.getElementById('password');
+const GAME_SERVER_ADDRESS = 'cheerleader-kona.tun.ply.gg';
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  message.textContent = '';
+  submitButton.disabled = true;
+  submitButton.querySelector('span').textContent = 'ՍՏՈՒԳՈՒՄ ԵՆՔ…';
+  try {
+    const rememberMe = document.getElementById('rememberMe').checked;
+    const profile = await window.launcher.login(
+      document.getElementById('username').value.trim(),
+      passwordInput.value,
+      rememberMe
+    );
+    document.getElementById('profileName').textContent = profile.username;
+    document.getElementById('sessionNote').textContent = rememberMe
+      ? 'Հիշել ինձը միացված է․ ավտոմատ մուտքը կգործի մինչև 30 օր։'
+      : 'Հիշել ինձը անջատված է․ հաջորդ անգամ նորից մուտք գործիր։';
+    passwordInput.value = '';
+    loginView.classList.add('hidden');
+    welcomeView.classList.remove('hidden');
+    await refreshGameStatus();
+    await refreshServerStatus();
+  } catch (error) {
+    message.textContent = error.message || 'Չհաջողվեց կապվել կայքի հետ։';
+  } finally {
+    submitButton.disabled = false;
+    submitButton.querySelector('span').textContent = 'ՄՈՒՏՔ ԳՈՐԾԵԼ';
+  }
+});
+
+document.getElementById('togglePassword').addEventListener('click', () => {
+  passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
+});
+
+document.getElementById('logoutButton').addEventListener('click', async () => {
+  await window.launcher.logout();
+  welcomeView.classList.add('hidden');
+  loginView.classList.remove('hidden');
+});
+
+document.getElementById('websiteButton').addEventListener('click', () => window.launcher.openSite());
+
+async function refreshGameStatus() {
+  const statusLabel = document.getElementById('gameStatus');
+  const hint = document.getElementById('gameHint');
+  statusLabel.textContent = 'ՍՏՈՒԳՈՒՄ…';
+  try {
+    const status = await window.launcher.gameStatus();
+    statusLabel.textContent = status.installed ? 'ՏԵՂԱԴՐՎԱԾ Է' : 'ՏԵՂԱԴՐՎԱԾ ՉԷ';
+    if (status.installed) {
+      hint.textContent = `Պատրաստ է ${status.version}։ «Խաղալ»-ը կգործարկի խաղը անմիջապես։`;
+    } else if (!status.vanillaInstalled) {
+      hint.textContent = `Պակասող Minecraft և Forge ֆայլերը կներբեռնվեն «Խաղալ»-ը սեղմելիս։ Տեղադրման պանակը՝ ${status.gameDir}`;
+    } else if (!status.java8Available) {
+      hint.textContent = 'Forge 1.7.10-ի տեղադրման համար պետք է Java 8։ Տեղադրիր Java 8-ը։';
+    } else {
+      hint.textContent = 'Պատրաստ է Forge 1.7.10-ի ավտոմատ տեղադրմանը։';
+    }
+  } catch {
+    statusLabel.textContent = 'ՍՏՈՒԳՈՒՄԸ ՁԱԽՈՂՎԵՑ';
+    hint.textContent = 'Չհաջողվեց ստուգել Minecraft-ի թղթապանակը։';
+  }
+}
+
+let playInProgress = false;
+document.getElementById('playButton').addEventListener('click', async () => {
+  if (playInProgress) return;
+  playInProgress = true;
+  const button = document.getElementById('playButton');
+  const hint = document.getElementById('gameHint');
+  let playNotice = '';
+  button.querySelector('span').textContent = 'ՍՏՈՒԳՈՒՄ ԵՆՔ…';
+  hint.textContent = 'Ստուգում և ներբեռնում ենք պակասող պաշտոնական ֆայլերը…';
+  try {
+    const result = await window.launcher.play();
+    if (result.action === 'game-launch') {
+      playNotice = `${result.username} անունով AW-TechnoMagicRPG 1.7.10-ը գործարկվում է։`;
+    } else if (result.action === 'already-running') {
+      playNotice = 'Minecraft-ն արդեն աշխատում է։';
+    } else {
+      playNotice = `Գտնվեց ${result.version}։`;
+    }
+  } catch (error) {
+    playNotice = error.message || 'Խաղը պատրաստել չհաջողվեց։';
+  } finally {
+    playInProgress = false;
+    button.querySelector('span').textContent = 'ԽԱՂԱԼ';
+    await refreshGameStatus();
+    if (playNotice) hint.textContent = playNotice;
+  }
+});
+
+window.launcher.onForgeProgress(({ message: progress }) => {
+  document.getElementById('gameHint').textContent = progress;
+});
+
+window.launcher.onPlayProgress(({ message: progress }) => {
+  document.getElementById('gameHint').textContent = progress;
+});
+
+window.launcher.onLauncherUpdateStatus(({ message: status, state }) => {
+  const updateStatus = document.getElementById('launcherUpdateStatus');
+  updateStatus.textContent = status;
+  updateStatus.dataset.state = state || 'info';
+  updateStatus.classList.remove('hidden');
+});
+
+window.launcher.onGameExit(({ code, logPath }) => {
+  document.getElementById('gameHint').textContent = `Խաղը փակվեց (${code ?? 'սխալ'})։ Պատճառը՝ ${logPath}`;
+});
+
+async function refreshServerStatus() {
+  const state = document.getElementById('serverState');
+  const label = document.getElementById('serverLabel');
+  const dot = document.getElementById('serverDot');
+  const count = document.getElementById('playerCount');
+  state.textContent = 'ՍՏՈՒԳՈՒՄ…';
+  try {
+    const status = await window.launcher.serverStatus();
+    state.textContent = status.online ? 'ԱՇԽԱՏՈՒՄ Է' : 'ԱՆՑԱՆՑ';
+    label.textContent = status.online ? 'ՍԵՐՎԵՐԸ ԱՌՑԱՆՑ Է' : 'ՍԵՐՎԵՐԸ ԱՆՑԱՆՑ Է';
+    dot.classList.toggle('server-offline', !status.online);
+    count.textContent = status.online ? `${status.playersOnline} / ${status.playersMax} խաղացող` : GAME_SERVER_ADDRESS;
+  } catch {
+    state.textContent = 'ԱՆՑԱՆՑ';
+    label.textContent = 'ՍԵՐՎԵՐԸ ԱՆՑԱՆՑ Է';
+    dot.classList.add('server-offline');
+    count.textContent = GAME_SERVER_ADDRESS;
+  }
+}
+
+document.getElementById('refreshServer').addEventListener('click', refreshServerStatus);
+
+for (const id of ['forgotLink', 'signupLink', 'rulesLink', 'siteLink']) {
+  document.getElementById(id).addEventListener('click', (event) => event.preventDefault());
+}
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const checkbox = document.getElementById('rememberMe');
+  const button = document.getElementById('submitButton');
+  try {
+    const profile = await window.launcher.restoreSession();
+    if (!profile) return;
+    checkbox.checked = true;
+    document.getElementById('profileName').textContent = profile.username;
+    document.getElementById('sessionNote').textContent = 'Մուտքը վերականգնվեց ավտոմատ։';
+    loginView.classList.add('hidden');
+    welcomeView.classList.remove('hidden');
+    await refreshGameStatus();
+    await refreshServerStatus();
+  } catch (error) {
+    message.textContent = error.message || 'Պահված մուտքը ստուգել չհաջողվեց։';
+  } finally {
+    button.disabled = false;
+  }
+});

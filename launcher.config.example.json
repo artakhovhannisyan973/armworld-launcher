@@ -1,0 +1,4 @@
+{
+  "apiBaseUrl": "http://armworld.mywebcommunity.org/api/launcher",
+  "allowInsecureLocalHttp": true
+}
