@@ -1,11 +1,10 @@
-# ARM WORLD Launcher
+# ARM WORLD Launcher — AW-TechnoMagicRPG 1.7.10
 
-Windows launcher for AW-TechnoMagicRPG 1.7.10. The launcher authenticates through the ARM WORLD website API at `http://armworld.mywebcommunity.org/api/launcher` and checks the game server at `cheerleader-kona.tun.ply.gg:25565`.
+The launcher signs in with the ARM WORLD website account and opens the AW-TechnoMagicRPG 1.7.10 Forge game. Its Play action verifies and downloads the official Minecraft/Forge runtime plus the pinned client-side modpack into `%APPDATA%\.ArmWorld\mods` before launching; mod JARs are downloaded from their official GitHub or CurseForge release URLs and verified by SHA-256.
 
-## Build
+The synchronized modpack contains Thaumcraft and the Thaumic Tinkerer, Automagy, Thaumic Energistics, Thaumic Bases, Thaumic Dyes, Alchemy Grate, Thaumic Horizons, Forbidden Magic, and Thaumic Exploration addons, plus Baubles, Botania, Blood Magic, IndustrialCraft 2, Applied Energistics 2, Avaritia, Draconic Evolution, MineFactory Reloaded, Immersive Engineering, BetterQuesting, Thermal Foundation/Expansion, CoFH Core, Mantle, Tinkers' Construct, DivineRPG, Forestry, Netherlicious, Twilight Forest, AWSolarPanel, and their required mod dependencies. SkinsAndCapes and UniMixins remain installed for website skins. Mod list, CurseForge IDs, sources, and checksums: `../minecraft-server/downloads/AW-TechnoMagicRPG/modpack-manifest.json`.
 
-- Install Node.js 20 or later.
-- Run `npm ci`.
-- Run `npm run package:win` to create the Windows installer.
+Use the new build at `release-user-mods-20261208/win-unpacked/ARM WORLD Launcher.exe` from its folder so its companion Electron files remain available. The game directory is `%APPDATA%\.ArmWorld`.
 
-The installer is configured for GitHub Releases auto-updates in `artakhovhannisyan973/armworld-launcher`.
+The Minecraft server is at `25.3.9.105:25565` over Hamachi. This Minecraft 1.7.10 setup uses offline mode; only trusted players should join because offline-name authentication does not verify official Minecraft accounts.
+
