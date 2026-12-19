@@ -34,6 +34,11 @@ let activeGameProcess = null;
 const FORGE_VERSION_ID = '1.7.10-Forge10.13.4.1614-1.7.10';
 const CLIENT_MODPACK = [
   {
+    name: 'SpectatorMode-1.2.4.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/1758898/files/10336947/download',
+    sha256: 'D6A77C2D62CFB0C4CC3E1B50A7E9610658A5292CCDBB96463D1924A7944FE436'
+  },
+  {
     name: 'skinsandcapes-mc1.7.10-1.0.0.jar',
     url: 'https://github.com/CodeAndCubes/SkinsAndCapes/releases/download/v1.0.0/skinsandcapes-mc1.7.10-1.0.0.jar',
     sha256: '65C0BA9D315782C004FE27E58F135DC37627344BECECA19716BFCFF5C5BB95AF'
@@ -312,6 +317,51 @@ const CLIENT_MODPACK = [
     name: 'ModTweaker2-0.9.6.jar',
     url: 'https://www.curseforge.com/api/v1/mods/220954/files/2313730/download',
     sha256: 'DEE791C989E12CDA1A32CB65081E24D40D727B9B6D99A38750FE6B9478983669'
+  },
+  {
+    name: 'ThaumicTinkerer-2.5-1.7.10-164.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/75598/files/2232793/download',
+    sha256: '7AEB6D77A24C96A05324BA22C34B5A682D468DAF8ADF3C8540136B417F4727F1'
+  },
+  {
+    name: 'Automagy-1.7.10-0.28.2.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/222153/files/2285272/download',
+    sha256: '4C1D78E0ADEE1754675D93FFBADC8C9FE205710CB77538B953E57810F9528EFC'
+  },
+  {
+    name: 'thaumicenergistics-1.1.3.0.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/223666/files/2563527/download',
+    sha256: '5657C17A6B8B6AD77169CBF7496D40B6ADE7A846759278DB162DFC61EE42A58F'
+  },
+  {
+    name: 'ThaumicBases-1.3.1710.4.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/232192/files/2250677/download',
+    sha256: '4A1463028FE07E4997AB45C54867832C1DDB200DF34AE88BB1056E165B48193D'
+  },
+  {
+    name: 'Thaumic-Dyes-[1.7.10]-1.10.5-0.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/251561/files/2623451/download',
+    sha256: '9AE14C952AC4987AAE139CB1026CFDD47F52A3A0CBE1EDA5978BFF048829D65A'
+  },
+  {
+    name: 'alchgrate-1.0.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/397344/files/3011853/download',
+    sha256: '71E1EF0821BD1499714295A5E163C095723544CAF4E6E779736EF0D99A9C8DB3'
+  },
+  {
+    name: 'ThaumicHorizons-1.8.27.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/227914/files/9055654/download',
+    sha256: 'A484BE1EC5C797A5AD76AC2991D3B6B22CA85780587C5AA87AE6C2F759FD14BF'
+  },
+  {
+    name: 'Forbidden Magic-1.7.10-0.575.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/224237/files/2303822/download',
+    sha256: 'D6B239A05A630CFB3B6DE01FE14A8674EC14EF8FB34EA75D1AD45B79565D8636'
+  },
+  {
+    name: 'ThaumicExploration-1.7.10-1.1-53.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/230969/files/2263414/download',
+    sha256: 'AC85715FDF40A162D4B360B962A14D64A373535D002C04E4B24DFA51AEAA4B01'
   }
 ];
 
@@ -321,10 +371,20 @@ function getGameDir() {
 
 function loadConfig() {
   const configPath = path.join(app.getPath('userData'), 'launcher.config.json');
-  const defaults = { apiBaseUrl: 'http://armworld.mywebcommunity.org/api/launcher', allowInsecureLocalHttp: true };
+  const defaults = { apiBaseUrl: 'https://artak.taild2a9d6.ts.net/api/launcher', allowInsecureLocalHttp: true };
   if (!fs.existsSync(configPath)) return defaults;
   try {
-    return { ...defaults, ...JSON.parse(fs.readFileSync(configPath, 'utf8')) };
+    const saved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    const merged = { ...defaults, ...saved };
+    try {
+      const savedUrl = new URL(merged.apiBaseUrl);
+      if (['armworld.mywebcommunity.org', 'armworld.am', '25.3.9.105', 'armworld.free.nf', 'armworld.cu.ma'].includes(savedUrl.hostname.toLowerCase()) ||
+          (savedUrl.hostname.toLowerCase() === 'armworld.cu.ma' && savedUrl.protocol === 'http:')) {
+        merged.apiBaseUrl = defaults.apiBaseUrl;
+        fs.writeFileSync(configPath, JSON.stringify(merged, null, 2), { mode: 0o600 });
+      }
+    } catch { /* getApiUrl() will report an invalid saved URL */ }
+    return merged;
   } catch {
     return defaults;
   }
@@ -345,8 +405,8 @@ async function getApiUrl() {
     const allowedHamachiHosts = new Set(['armworld.am', '25.3.9.105']);
     const isOwnerHamachiEndpoint = allowedHamachiHosts.has(apiUrl.hostname.toLowerCase()) &&
       addresses.length > 0 && addresses.every(({ address }) => address === '25.3.9.105');
-    const isConfiguredPublicSite = apiUrl.hostname.toLowerCase() === 'armworld.mywebcommunity.org' && addresses.length > 0;
-    if (!isLoopback && !isOwnerHamachiEndpoint && !isConfiguredPublicSite) {
+    const isConfiguredPublicSite = apiUrl.hostname.toLowerCase() === 'armworld.free.nf' && addresses.length > 0;
+    if (!isLoopback && !isOwnerHamachiEndpoint) {
       throw new Error('HTTP մուտքը թույլատրվում է միայն այս համակարգչի տեղական կայքի համար։');
     }
   } else if (apiUrl.protocol !== 'https:') throw new Error('Կայքի հասցեն պետք է սկսվի HTTPS-ով։');
@@ -1140,7 +1200,7 @@ ipcMain.handle('launcher:play', async (event) => {
 });
 
 ipcMain.handle('launcher:open-site', async () => {
-  await shell.openExternal('http://armworld.mywebcommunity.org/');
+  await shell.openExternal('https://artak.taild2a9d6.ts.net/');
 });
 
 function encodeVarInt(value) {
@@ -1230,6 +1290,23 @@ function getLocalServerStatus() {
 }
 
 async function getServerStatus() {
+  const getPublicStatus = async () => {
+    try {
+      const response = await fetch(`https://api.mcsrvstat.us/3/${encodeURIComponent(GAME_SERVER_HOST)}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!response.ok) return { online: false };
+      const data = await response.json();
+      return {
+        online: data.online === true,
+        playersOnline: Number(data.players?.online) || 0,
+        playersMax: Number(data.players?.max) || 0
+      };
+    } catch {
+      return { online: false };
+    }
+  };
   try {
     const apiUrl = await getApiUrl();
     const statusUrl = new URL('/api/server-status.php?server=armworld', apiUrl.origin);
@@ -1244,10 +1321,14 @@ async function getServerStatus() {
     if (websiteStatus.online) return websiteStatus;
     // Shared hosting can block outbound Minecraft status pings; check Playit directly from the player’s PC.
     const directStatus = await getLocalServerStatus();
-    return directStatus.online ? directStatus : websiteStatus;
+    if (directStatus.online) return directStatus;
+    const publicStatus = await getPublicStatus();
+    return publicStatus.online ? publicStatus : websiteStatus;
   } catch {
     // Keep a direct TCP check as a fallback when the website status API is temporarily unavailable.
-    return getLocalServerStatus();
+    const directStatus = await getLocalServerStatus();
+    if (directStatus.online) return directStatus;
+    return getPublicStatus();
   }
 }
 
@@ -1264,4 +1345,5 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
+
 
