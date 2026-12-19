@@ -673,6 +673,42 @@ async function copyDirectoryRecursively(source, destination) {
   }
 }
 
+async function ensureThaumicBasesEnchantmentConfig(gameDir) {
+  const configDirectory = path.join(gameDir, 'config');
+  const configPath = path.join(configDirectory, 'Thaumic Bases.cfg');
+  const bundledConfigPath = path.join(__dirname, 'assets', 'Thaumic Bases.cfg');
+  await fs.promises.mkdir(configDirectory, { recursive: true });
+
+  let config;
+  try {
+    config = await fs.promises.readFile(configPath, 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    await fs.promises.copyFile(bundledConfigPath, configPath);
+    return;
+  }
+
+  let updated = config;
+  const enchantmentIds = { taintedEnchantmentID: 117, vaporisingEnchantmentID: 118 };
+  for (const [key, id] of Object.entries(enchantmentIds)) {
+    const setting = new RegExp(`^\\s*I:${key}\\s*=.*$`, 'm');
+    if (setting.test(updated)) {
+      updated = updated.replace(setting, `    I:${key}=${id}`);
+    } else if (/^\s*enchantments\s*\{/m.test(updated)) {
+      updated = updated.replace(/(^\s*enchantments\s*\{)/m, `$1\n    I:${key}=${id}`);
+    } else {
+      updated = await fs.promises.readFile(bundledConfigPath, 'utf8');
+      break;
+    }
+  }
+
+  if (updated !== config) {
+    const temporaryPath = `${configPath}.${process.pid}.tmp`;
+    await fs.promises.writeFile(temporaryPath, updated, 'utf8');
+    await fs.promises.rename(temporaryPath, configPath);
+  }
+}
+
 async function ensureClientModpack(gameDir, event) {
   const modsDirectory = path.join(gameDir, 'mods');
   await fs.promises.mkdir(modsDirectory, { recursive: true });
@@ -693,6 +729,8 @@ async function ensureClientModpack(gameDir, event) {
   for (const mod of CLIENT_MODPACK) {
     await downloadPinnedClientMod(mod, path.join(modsDirectory, mod.name), event);
   }
+
+  await ensureThaumicBasesEnchantmentConfig(gameDir);
 
   const questThemeSource = path.join(__dirname, 'assets', 'ArmWorldQuestTheme');
   const questThemeDestination = path.join(gameDir, 'config', 'betterquesting', 'resources', 'armworld-quest-theme');
