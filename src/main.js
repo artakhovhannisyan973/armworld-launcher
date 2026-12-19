@@ -334,6 +334,11 @@ const CLIENT_MODPACK = [
     sha256: '5657C17A6B8B6AD77169CBF7496D40B6ADE7A846759278DB162DFC61EE42A58F'
   },
   {
+    name: 'DummyCore1.13.jar',
+    url: 'https://www.curseforge.com/api/v1/mods/230103/files/2244260/download',
+    sha256: '0264A91857EF350EC29C6DCCA8C7FAB87CF20819984ED8EFC99E495402350875'
+  },
+  {
     name: 'ThaumicBases-1.3.1710.4.jar',
     url: 'https://www.curseforge.com/api/v1/mods/232192/files/2250677/download',
     sha256: '4A1463028FE07E4997AB45C54867832C1DDB200DF34AE88BB1056E165B48193D'
