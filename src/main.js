@@ -389,11 +389,6 @@ const CLIENT_MODPACK = [
     sha256: '68C331F624CEA6C0827A31E96A6DCE2E75461227C42DA70F11BA765A8C6A8CEC'
   },
   {
-    name: 'EventHelper-1.7.10-1.13.1.jar',
-    bundledFile: 'EventHelper-1.7.10-1.13.1.jar',
-    sha256: '52DB178FA19D548CFEEE9945A4363EE14566638259292F963F52EC081B6A5C1D'
-  },
-  {
     name: 'InventoryTweaks-1.59-dev-152.jar',
     bundledFile: 'InventoryTweaks-1.59-dev-152.jar',
     sha256: '03AA8F9A012C2A34748648B8556C4391CA985BCE744C4A589001C222F978BA04'
@@ -765,6 +760,7 @@ async function ensureClientModpack(gameDir, event) {
   // Clean old libraries and the Reika mods that are incompatible with Thermos.
   await removeMatchingFilesRecursively(modsDirectory, /^(CodeChickenCore|CodeChickenLib|ForgeMultipart)-.*\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^(DragonAPI|RotaryCraft|ReactorCraft)-.*\.jar$/i);
+  await removeMatchingFilesRecursively(modsDirectory, /^EventHelper-.*\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^CoreTweaks-1\.7\.10-0\.3\.3\.2\+nomixin\.jar$/i);
   for (const name of await fs.promises.readdir(modsDirectory)) {
     if (/^worldedit-forge-mc1\.7\.10-.*\.jar$/i.test(name)) {
