@@ -1,4 +1,4 @@
 {
-  "apiBaseUrl": "http://armworld.mywebcommunity.org/api/launcher",
-  "allowInsecureLocalHttp": true
+  "apiBaseUrl": "https://artak.taild2a9d6.ts.net/api/launcher",
+  "allowInsecureLocalHttp": false
 }

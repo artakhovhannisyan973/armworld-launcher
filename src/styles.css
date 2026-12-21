@@ -143,3 +143,5 @@ footer{color:#879287}
 .update-status[data-state="ready"]{border-color:#c7ddb2;background:#eaf4df;color:#3f6527}
 .update-status[data-state="error"]{border-color:#ead6cf;background:#fff6f2;color:#9b5039}
 @media(max-width:1000px){.art-caption p{font-size:28px}}
+.content-panel>.update-status{position:absolute;z-index:8;top:72px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 40px));margin:0;text-align:center;box-shadow:0 12px 30px #17201518;overflow-wrap:anywhere}
+.content-panel>.update-status.hidden{display:none}

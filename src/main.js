@@ -367,6 +367,56 @@ const CLIENT_MODPACK = [
     name: 'ThaumicExploration-1.7.10-1.1-53.jar',
     url: 'https://www.curseforge.com/api/v1/mods/230969/files/2263414/download',
     sha256: 'AC85715FDF40A162D4B360B962A14D64A373535D002C04E4B24DFA51AEAA4B01'
+  },
+  {
+    name: 'ARMSpawnerCollector-1.0.6.jar',
+    bundledFile: 'ARMSpawnerCollector-1.0.6.jar',
+    sha256: 'A9EF6F05B4A1CD1EEC7CC005956FC8D7A9A08FD33174EE9E1F7FF11E533116EF'
+  },
+  {
+    name: 'CoreTweaks-1.7.10-0.3.3.2.jar',
+    bundledFile: 'CoreTweaks-1.7.10-0.3.3.2.jar',
+    sha256: '60262B29626BBE588B2670A7CBE8FFEE8569FF84D1343F27FE7DD7CDD91FF664'
+  },
+  {
+    name: 'BigReactors-0.4.3A.jar',
+    bundledFile: 'BigReactors-0.4.3A.jar',
+    sha256: '771DF443516A2356C15C8131A15530298D56FE758A549B0D5BA043230B97C27B'
+  },
+  {
+    name: 'witchery-1.7.10-0.24.1.jar',
+    bundledFile: 'witchery-1.7.10-0.24.1.jar',
+    sha256: '68C331F624CEA6C0827A31E96A6DCE2E75461227C42DA70F11BA765A8C6A8CEC'
+  },
+  {
+    name: 'EventHelper-1.7.10-1.13.1.jar',
+    bundledFile: 'EventHelper-1.7.10-1.13.1.jar',
+    sha256: '52DB178FA19D548CFEEE9945A4363EE14566638259292F963F52EC081B6A5C1D'
+  },
+  {
+    name: 'InventoryTweaks-1.59-dev-152.jar',
+    bundledFile: 'InventoryTweaks-1.59-dev-152.jar',
+    sha256: '03AA8F9A012C2A34748648B8556C4391CA985BCE744C4A589001C222F978BA04'
+  },
+  {
+    name: 'BotanicalAddons-r0.1.20-1.jar',
+    bundledFile: 'BotanicalAddons-r0.1.20-1.jar',
+    sha256: '69395A8DC28B6F3B71169765926559D26A45DAFFA0112A9DDFE0CB5358E499C7'
+  },
+  {
+    name: 'ThaumcraftNEIPlugin-1.7.10-1.7a.jar',
+    bundledFile: 'ThaumcraftNEIPlugin-1.7.10-1.7a.jar',
+    sha256: 'D39E6C8FC27709B04D58EC4C1B625648776DBF01CDF7AF2D51388EE215D5D4E8'
+  },
+  {
+    name: 'WitchingGadgets-1.7.10-1.1.10.jar',
+    bundledFile: 'WitchingGadgets-1.7.10-1.1.10.jar',
+    sha256: '182CBB67DB9DE205EBAEA9E2C986ECA372060AC7ACDCE593AA5FB14A1AF90A44'
+  },
+  {
+    name: 'TravellersGear-1.7.10-1.16.6.jar',
+    bundledFile: 'TravellersGear-1.7.10-1.16.6.jar',
+    sha256: 'F4BC72FB618CFCB682C4D8B63CD379DAF8F3E75D784778A6B7A511AB786923DF'
   }
 ];
 
@@ -712,9 +762,10 @@ async function ensureThaumicBasesEnchantmentConfig(gameDir) {
 async function ensureClientModpack(gameDir, event) {
   const modsDirectory = path.join(gameDir, 'mods');
   await fs.promises.mkdir(modsDirectory, { recursive: true });
-  // Old installs may have dependencies in mods/1.7.10; clean those too so
-  // ForgeMultipart is installed once from the pinned modpack manifest.
+  // Clean old libraries and the Reika mods that are incompatible with Thermos.
   await removeMatchingFilesRecursively(modsDirectory, /^(CodeChickenCore|CodeChickenLib|ForgeMultipart)-.*\.jar$/i);
+  await removeMatchingFilesRecursively(modsDirectory, /^(DragonAPI|RotaryCraft|ReactorCraft)-.*\.jar$/i);
+  await removeMatchingFilesRecursively(modsDirectory, /^CoreTweaks-1\.7\.10-0\.3\.3\.2\+nomixin\.jar$/i);
   for (const name of await fs.promises.readdir(modsDirectory)) {
     if (/^worldedit-forge-mc1\.7\.10-.*\.jar$/i.test(name)) {
       await fs.promises.rm(path.join(modsDirectory, name), { force: true });
@@ -729,6 +780,16 @@ async function ensureClientModpack(gameDir, event) {
   for (const mod of CLIENT_MODPACK) {
     await downloadPinnedClientMod(mod, path.join(modsDirectory, mod.name), event);
   }
+
+const coreTweaksConfigPath = path.join(gameDir, 'config', 'coretweaks.cfg');
+  await fs.promises.mkdir(path.dirname(coreTweaksConfigPath), { recursive: true });
+  let coreTweaksConfig = '';
+  try { coreTweaksConfig = await fs.promises.readFile(coreTweaksConfigPath, 'utf8'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const transformerCacheToggle = /(transformer_cache\s*\{[\s\S]*?S:_enabled=)(?:true|false)/;
+  if (transformerCacheToggle.test(coreTweaksConfig)) coreTweaksConfig = coreTweaksConfig.replace(transformerCacheToggle, '$1false');
+  else coreTweaksConfig = `${coreTweaksConfig.trimEnd()}\n\ntransformer_cache {\n    S:_enabled=false\n}\n`;
+  await fs.promises.writeFile(coreTweaksConfigPath, coreTweaksConfig, 'utf8');
 
   await ensureThaumicBasesEnchantmentConfig(gameDir);
 
@@ -1388,5 +1449,4 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
-
 
