@@ -389,9 +389,19 @@ const CLIENT_MODPACK = [
     sha256: 'AC85715FDF40A162D4B360B962A14D64A373535D002C04E4B24DFA51AEAA4B01'
   },
   {
-    name: 'ARMSpawnerCollector-1.1.1.jar',
-    bundledFile: 'ARMSpawnerCollector-1.1.1.jar',
-    sha256: '67A937517CC3BA6407EFB6FC65278488786D15CB6536F7E4D576D8563555A308'
+    name: 'ARMSpawnerCollector-1.1.3.jar',
+    bundledFile: 'ARMSpawnerCollector-1.1.3.jar',
+    sha256: 'E356C76FFADB57B646ED7C56028AFB6FAAF0417BEA0ACEFD3C653FBA0D235589'
+  },
+  {
+    name: 'EventHelper-1.7.10-1.13.1.jar',
+    bundledFile: 'EventHelper-1.7.10-1.13.1.jar',
+    sha256: '52DB178FA19D548CFEEE9945A4363EE14566638259292F963F52EC081B6A5C1D'
+  },
+  {
+    name: 'EverlastingSkins-1.7.10-2.1.0-rc2.jar',
+    bundledFile: 'EverlastingSkins-1.7.10-2.1.0-rc2.jar',
+    sha256: '787D09A0F55A9D1691C1DF2732AE02220AE7E447C5049F827D38D922CDBCE22D'
   },
   {
     name: 'CoreTweaks-1.7.10-0.3.3.2.jar',
@@ -781,6 +791,7 @@ async function ensureClientModpack(gameDir, event) {
   await removeMatchingFilesRecursively(modsDirectory, /^(CodeChickenCore|CodeChickenLib|ForgeMultipart)-.*\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^(DragonAPI|RotaryCraft|ReactorCraft)-.*\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^EventHelper-.*\.jar$/i);
+  await removeMatchingFilesRecursively(modsDirectory, /^EverlastingSkins-.*\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^CoreTweaks-1\.7\.10-0\.3\.3\.2\+nomixin\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^ARMSpawnerCollector-.*\.jar$/i);
   for (const name of await fs.promises.readdir(modsDirectory)) {
@@ -1140,8 +1151,27 @@ async function prepareLibraries(gameDir, vanilla, forge, event) {
     }
   });
   await Promise.all(workers);
+  const imagineLibrary = path.join(gameDir, 'libraries', 'pw', 'prok', 'KImagine', '0.2.0', 'KImagine-0.2.0.jar');
+  const bundledImagine = path.join(__dirname, 'assets', 'KImagine-0.2.0.jar');
+  const imagineBytes = await fs.promises.readFile(bundledImagine);
+  const imagineHash = '51C3C1C8B7B12914DD0EA4D80F02B7C3ABCD6A288B3D994A3C3BABFD06E61D92';
+  if (crypto.createHash('sha256').update(imagineBytes).digest('hex').toUpperCase() !== imagineHash) {
+    throw new Error('KImagine գրադարանի ստուգումը չանցավ։');
+  }
+  let imagineCurrent = false;
+  try {
+    const current = await fs.promises.readFile(imagineLibrary);
+    imagineCurrent = crypto.createHash('sha256').update(current).digest('hex').toUpperCase() === imagineHash;
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (!imagineCurrent) {
+    await fs.promises.mkdir(path.dirname(imagineLibrary), { recursive: true });
+    const temporary = `${imagineLibrary}.download`;
+    await fs.promises.writeFile(temporary, imagineBytes);
+    await fs.promises.rm(imagineLibrary, { force: true });
+    await fs.promises.rename(temporary, imagineLibrary);
+  }
   return {
-    classpath: artifacts.filter((artifact) => !artifact.native).map((artifact) => path.join(gameDir, 'libraries', artifact.path)),
+    classpath: [...artifacts.filter((artifact) => !artifact.native).map((artifact) => path.join(gameDir, 'libraries', artifact.path)), imagineLibrary],
     nativeDirectory
   };
 }
