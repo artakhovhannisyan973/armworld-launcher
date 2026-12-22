@@ -11,7 +11,13 @@ const { execFile, spawn } = require('node:child_process');
 const GAME_SERVER_HOST = 'cheerleader-kona.tun.ply.gg';
 const GAME_SERVER_PORT = 11940;
 
+let launcherUpdateStatus = {
+  message: app.isPackaged ? 'Ստուգում ենք լաունչերի թարմացումները…' : 'Լաունչերը թարմացված է։',
+  state: app.isPackaged ? 'checking' : 'current'
+};
+
 function publishLauncherUpdateStatus(message, state = 'info') {
+  launcherUpdateStatus = { message, state };
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) window.webContents.send('launcher:update-status', { message, state });
   }
@@ -40,6 +46,7 @@ autoUpdater.on('update-downloaded', (info) => {
   }, 1200);
 });
 autoUpdater.on('error', (error) => publishLauncherUpdateStatus(`Թարմացումը ստուգել չհաջողվեց․ ${error.message}`, 'error'));
+ipcMain.handle('launcher:update-status', () => launcherUpdateStatus);
 
 let accessToken = null;
 let playerUsername = null;

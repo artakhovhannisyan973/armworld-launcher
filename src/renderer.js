@@ -70,12 +70,27 @@ async function refreshGameStatus() {
 }
 
 let playInProgress = false;
+let launcherUpdateBlocksPlay = true;
+function applyLauncherUpdateStatus({ message: status, state }) {
+  const updateStatus = document.getElementById('launcherUpdateStatus');
+  updateStatus.textContent = status;
+  updateStatus.dataset.state = state || 'info';
+  updateStatus.classList.remove('hidden');
+  launcherUpdateBlocksPlay = ['checking', 'downloading', 'ready'].includes(state);
+  const button = document.getElementById('playButton');
+  button.disabled = playInProgress || launcherUpdateBlocksPlay;
+  button.querySelector('span').textContent = launcherUpdateBlocksPlay
+    ? (state === 'downloading' ? 'ԹԱՐՄԱՑՈՒՄԸ ՆԵՐԲԵՌՆՎՈՒՄ Է…' : 'ՍՏՈՒԳՈՒՄ ԵՆՔ ԹԱՐՄԱՑՈՒՄԸ…')
+    : 'ԽԱՂԱԼ';
+}
+
 document.getElementById('playButton').addEventListener('click', async () => {
-  if (playInProgress) return;
+  if (playInProgress || launcherUpdateBlocksPlay) return;
   playInProgress = true;
   const button = document.getElementById('playButton');
   const hint = document.getElementById('gameHint');
   let playNotice = '';
+  button.disabled = true;
   button.querySelector('span').textContent = 'ՍՏՈՒԳՈՒՄ ԵՆՔ…';
   hint.textContent = 'Ստուգում և ներբեռնում ենք պակասող պաշտոնական ֆայլերը…';
   try {
@@ -91,7 +106,8 @@ document.getElementById('playButton').addEventListener('click', async () => {
     playNotice = error.message || 'Խաղը պատրաստել չհաջողվեց։';
   } finally {
     playInProgress = false;
-    button.querySelector('span').textContent = 'ԽԱՂԱԼ';
+    button.disabled = launcherUpdateBlocksPlay;
+    button.querySelector('span').textContent = launcherUpdateBlocksPlay ? 'ԹԱՐՄԱՑՈՒՄԸ ՆԵՐԲԵՌՆՎՈՒՄ Է…' : 'ԽԱՂԱԼ';
     await refreshGameStatus();
     if (playNotice) hint.textContent = playNotice;
   }
@@ -105,11 +121,9 @@ window.launcher.onPlayProgress(({ message: progress }) => {
   document.getElementById('gameHint').textContent = progress;
 });
 
-window.launcher.onLauncherUpdateStatus(({ message: status, state }) => {
-  const updateStatus = document.getElementById('launcherUpdateStatus');
-  updateStatus.textContent = status;
-  updateStatus.dataset.state = state || 'info';
-  updateStatus.classList.remove('hidden');
+window.launcher.onLauncherUpdateStatus(applyLauncherUpdateStatus);
+window.launcher.getLauncherUpdateStatus().then(applyLauncherUpdateStatus).catch(() => {
+  applyLauncherUpdateStatus({ message: 'Թարմացման վիճակը հասանելի չէ։', state: 'error' });
 });
 
 window.launcher.onGameExit(({ code, logPath }) => {

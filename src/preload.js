@@ -11,5 +11,6 @@ contextBridge.exposeInMainWorld('launcher', {
   onForgeProgress: (callback) => ipcRenderer.on('launcher:forge-progress', (_event, data) => callback(data)),
   onPlayProgress: (callback) => ipcRenderer.on('launcher:play-progress', (_event, data) => callback(data)),
   onLauncherUpdateStatus: (callback) => ipcRenderer.on('launcher:update-status', (_event, data) => callback(data)),
+  getLauncherUpdateStatus: () => ipcRenderer.invoke('launcher:update-status'),
   onGameExit: (callback) => ipcRenderer.on('launcher:game-exit', (_event, data) => callback(data))
 });
