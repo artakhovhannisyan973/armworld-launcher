@@ -382,9 +382,9 @@ const CLIENT_MODPACK = [
     sha256: 'AC85715FDF40A162D4B360B962A14D64A373535D002C04E4B24DFA51AEAA4B01'
   },
   {
-    name: 'ARMSpawnerCollector-1.0.9.jar',
-    bundledFile: 'ARMSpawnerCollector-1.0.9.jar',
-    sha256: '1F35B26EBE3FF1A4783A248B70F2D743885E87669FAAB08EA79AAF137155F9F9'
+    name: 'ARMSpawnerCollector-1.1.0.jar',
+    bundledFile: 'ARMSpawnerCollector-1.1.0.jar',
+    sha256: 'D89CEFFE812F1FA48F406D474C37B8748F4338806B49621B231A042D58BC96DA'
   },
   {
     name: 'CoreTweaks-1.7.10-0.3.3.2.jar',
@@ -775,6 +775,7 @@ async function ensureClientModpack(gameDir, event) {
   await removeMatchingFilesRecursively(modsDirectory, /^(DragonAPI|RotaryCraft|ReactorCraft)-.*\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^EventHelper-.*\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^CoreTweaks-1\.7\.10-0\.3\.3\.2\+nomixin\.jar$/i);
+  await removeMatchingFilesRecursively(modsDirectory, /^ARMSpawnerCollector-.*\.jar$/i);
   for (const name of await fs.promises.readdir(modsDirectory)) {
     if (/^worldedit-forge-mc1\.7\.10-.*\.jar$/i.test(name)) {
       await fs.promises.rm(path.join(modsDirectory, name), { force: true });
