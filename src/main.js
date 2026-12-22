@@ -25,7 +25,20 @@ autoUpdater.on('checking-for-update', () => publishLauncherUpdateStatus('Ստո�
 autoUpdater.on('update-available', (info) => publishLauncherUpdateStatus(`Գտնվեց ${info.version} թարմացումը․ ներբեռնումը սկսվեց։`, 'downloading'));
 autoUpdater.on('download-progress', (progress) => publishLauncherUpdateStatus(`Ներբեռնվում է թարմացումը՝ ${Math.round(progress.percent)}%`, 'downloading'));
 autoUpdater.on('update-not-available', () => publishLauncherUpdateStatus('Լաունչերը թարմացված է։', 'current'));
-autoUpdater.on('update-downloaded', (info) => publishLauncherUpdateStatus(`Թարմացումը պատրաստ է (${info.version})․ այն կտեղադրվի լաունչերը փակելիս։`, 'ready'));
+let launcherUpdateInstallStarted = false;
+autoUpdater.on('update-downloaded', (info) => {
+  publishLauncherUpdateStatus(`Թարմացումը ներբեռնվեց (${info.version})․ լաունչեռը հիմա կվերագործարկվի։`, 'ready');
+  if (launcherUpdateInstallStarted) return;
+  launcherUpdateInstallStarted = true;
+  setTimeout(() => {
+    try {
+      autoUpdater.quitAndInstall(false, true);
+    } catch (error) {
+      launcherUpdateInstallStarted = false;
+      publishLauncherUpdateStatus(`Թարմացման տեղադրումը չհաջողվեց․ ${error.message}`, 'error');
+    }
+  }, 1200);
+});
 autoUpdater.on('error', (error) => publishLauncherUpdateStatus(`Թարմացումը ստուգել չհաջողվեց․ ${error.message}`, 'error'));
 
 let accessToken = null;
