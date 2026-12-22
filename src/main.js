@@ -269,9 +269,9 @@ const CLIENT_MODPACK = [
     sha256: '40431F50A6DD02164A14E05F1422EAD34E5A7F54A44F7FEFF475C4334A1BE278'
   },
   {
-    name: 'EvilCraft-1.7.10-0.9.11.jar',
-    url: 'https://www.curseforge.com/api/v1/mods/74610/files/2335029/download',
-    sha256: 'D9E621632C97740370D42F34CE090D76953A9A386B4CC464F804EE59CEE20245'
+    name: 'EvilCraft-1.7.10-0.9.11-ArmWorld.jar',
+    bundledFile: 'EvilCraft-1.7.10-0.9.11-ArmWorld.jar',
+    sha256: '6A27596102FED720B50B00C54DF0D5B1685541B608A4B94EB1407A3179AEF900'
   },
   {
     name: 'AdvancedSolarPanel-1.7.10.jar',
@@ -371,7 +371,7 @@ const CLIENT_MODPACK = [
   {
     name: 'ARMSpawnerCollector-1.0.9.jar',
     bundledFile: 'ARMSpawnerCollector-1.0.9.jar',
-    sha256: '84785B44EDB64DF73D6566DEBDB1C5B2EE1005D87048ECAB472458691A614741'
+    sha256: '1F35B26EBE3FF1A4783A248B70F2D743885E87669FAAB08EA79AAF137155F9F9'
   },
   {
     name: 'CoreTweaks-1.7.10-0.3.3.2.jar',
