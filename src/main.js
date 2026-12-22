@@ -271,7 +271,7 @@ const CLIENT_MODPACK = [
   {
     name: 'EvilCraft-1.7.10-0.9.11-ArmWorld.jar',
     bundledFile: 'EvilCraft-1.7.10-0.9.11-ArmWorld.jar',
-    sha256: '989810C0B44573B67A1E969324A787DEEEC64F0E9A63FA43A3CFBCC97D970657'
+    sha256: '42DE801F6CCC18CA195C676CB608CFFBD4C02DD92F0F75FECC93BB90B9370C25'
   },
   {
     name: 'AdvancedSolarPanel-1.7.10.jar',
