@@ -130,8 +130,8 @@ const CLIENT_MODPACK = [
   },
   {
     name: 'StandardExpansion-3.0.181.jar',
-    url: 'https://www.curseforge.com/api/v1/mods/238857/files/2950287/download',
-    sha256: 'EE25AA11D3FD1CDA5E8A1366591FE4D3A917136B866B173E0505410C55B99FFB'
+    bundledFile: 'StandardExpansion-3.0.181-ArmWorld.jar',
+    sha256: '6C0BB77142CB8C45764FF175BF051EA099E8055D57EB27636B26631B7449E1E7'
   },
   {
     name: 'DivineRPG-1.4.2.3.jar',
