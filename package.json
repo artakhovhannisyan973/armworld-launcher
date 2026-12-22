@@ -1,6 +1,6 @@
 {
   "name": "armworld-launcher",
-  "version": "0.2.36",
+  "version": "0.2.37",
   "private": true,
   "description": "Desktop launcher for AW-TechnoMagicRPG 1.7.10",
   "main": "src/main.js",
@@ -17,7 +17,7 @@
       "nsis": "0.0.0"
     },
     "directories": {
-      "output": "release-0.2.36"
+      "output": "release-0.2.37"
     },
     "files": [
       "src/**/*",

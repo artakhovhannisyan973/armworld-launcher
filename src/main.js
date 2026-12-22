@@ -369,9 +369,9 @@ const CLIENT_MODPACK = [
     sha256: 'AC85715FDF40A162D4B360B962A14D64A373535D002C04E4B24DFA51AEAA4B01'
   },
   {
-    name: 'ARMSpawnerCollector-1.0.7.jar',
-    bundledFile: 'ARMSpawnerCollector-1.0.7.jar',
-    sha256: 'DE165B72EA806AA04F17FEE300E40F2542E846E724E64DAF2B8EBE8C39064DA8'
+    name: 'ARMSpawnerCollector-1.0.9.jar',
+    bundledFile: 'ARMSpawnerCollector-1.0.9.jar',
+    sha256: '84785B44EDB64DF73D6566DEBDB1C5B2EE1005D87048ECAB472458691A614741'
   },
   {
     name: 'CoreTweaks-1.7.10-0.3.3.2.jar',
