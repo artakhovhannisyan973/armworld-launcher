@@ -389,9 +389,14 @@ const CLIENT_MODPACK = [
     sha256: 'AC85715FDF40A162D4B360B962A14D64A373535D002C04E4B24DFA51AEAA4B01'
   },
   {
-    name: 'ARMSpawnerCollector-1.1.3.jar',
-    bundledFile: 'ARMSpawnerCollector-1.1.3.jar',
+    name: 'ARMSpawnerCollector-1.1.4.jar',
+    bundledFile: 'ARMSpawnerCollector-1.1.4.jar',
     sha256: 'E356C76FFADB57B646ED7C56028AFB6FAAF0417BEA0ACEFD3C653FBA0D235589'
+  },
+  {
+    name: 'ArmWorldLauncherAuth-1.0.0.jar',
+    bundledFile: 'ArmWorldLauncherAuth-1.0.0.jar',
+    sha256: 'E5FB8F4F127600511A6E3E6B827FE449C8C70E0669078D96F857CAE82E4D1577'
   },
   {
     name: 'EverlastingSkins-1.7.10-2.1.0-rc2.jar',
@@ -1265,10 +1270,10 @@ function offlineUuid(username) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function buildGameArguments(version, username, gameDir, assetsDirectory, nativeDirectory, classpath) {
+function buildGameArguments(version, username, gameDir, assetsDirectory, nativeDirectory, classpath, gameTicket) {
   const separator = process.platform === 'win32' ? ';' : ':';
   const jarPath = path.join(gameDir, 'versions', '1.7.10', '1.7.10.jar');
-  const args = ['-Xmx2G', `-Djava.library.path=${nativeDirectory}`, '-cp', [jarPath, ...classpath].join(separator), version.mainClass];
+  const args = ['-Xmx2G', `-Djava.library.path=${nativeDirectory}`, `-Darmworld.launcher.token=${gameTicket || ''}`, '-cp', [jarPath, ...classpath].join(separator), version.mainClass];
   const replacements = {
     '${auth_player_name}': username,
     '${version_name}': FORGE_VERSION_ID,
@@ -1288,15 +1293,49 @@ function buildGameArguments(version, username, gameDir, assetsDirectory, nativeD
   }))];
 }
 
+function isArmWorldGameAlreadyRunning(gameDir) {
+  if (activeGameProcess && activeGameProcess.exitCode == null && activeGameProcess.signalCode == null) return Promise.resolve(true);
+  if (process.platform !== 'win32') return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const command = `Get-CimInstance Win32_Process -Filter "Name='javaw.exe' OR Name='java.exe'" | ForEach-Object { $_.CommandLine }`;
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
+      windowsHide: true,
+      timeout: 8000,
+      maxBuffer: 1024 * 1024
+    }, (error, stdout = '') => {
+      if (error) {
+        resolve(false);
+        return;
+      }
+      const targetDirectory = path.resolve(gameDir).toLowerCase();
+      resolve(String(stdout).toLowerCase().includes(targetDirectory));
+    });
+  });
+}
+
+async function createLauncherGameTicket(token, username) {
+  const apiUrl = await getApiUrl();
+  const response = await fetch(new URL('game-ticket', apiUrl.toString().replace(/\/$/, '') + '/'), {
+    method: 'POST',
+    redirect: 'error',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: '{}',
+    signal: AbortSignal.timeout(15000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !/^[a-f0-9]{64}$/.test(data.ticket || '') || String(data.profile?.username || '').toLowerCase() !== String(username).toLowerCase()) {
+    throw new Error(data.message || 'Սերվերի մուտքի բանալին ստանալ չհաջողվեց։ Նորից մուտք գործիր լաունչերում։');
+  }
+  return data.ticket;
+}
+
 ipcMain.handle('launcher:play', async (event) => {
   if (!accessToken) throw new Error('Նախ մուտք գործիր ARM WORLD կայքի հաշվով։');
-  if (activeGameProcess && activeGameProcess.exitCode == null && activeGameProcess.signalCode == null) {
-    return { action: 'already-running' };
-  }
   if (!playerUsername || !/^[A-Za-z0-9_]{3,16}$/.test(playerUsername)) {
     throw new Error('Կայքի օգտանունը Minecraft-ի համար պետք է լինի 3–16 լատինատառ նշան՝ տառեր, թվեր կամ _։');
   }
   const gameDir = getGameDir();
+  if (await isArmWorldGameAlreadyRunning(gameDir)) return { action: 'already-running' };
   await ensureVanillaFiles(gameDir, event);
   const status = await readGameStatus();
   if (!status.java8Available) throw new Error('Minecraft 1.7.10-ի համար Java 8-ը հասանելի չէ։');
@@ -1319,7 +1358,9 @@ ipcMain.handle('launcher:play', async (event) => {
   await ensureCustomMainMenu(gameDir);
   await prepareAssets(gameDir, vanilla, event);
   const prepared = await prepareLibraries(gameDir, vanilla, forge, event);
-  const args = buildGameArguments(forge, playerUsername, gameDir, path.join(gameDir, 'assets'), prepared.nativeDirectory, prepared.classpath);
+  event.sender.send('launcher:play-progress', { message: 'Ստանում ենք մեկանգամյա սերվերի մուտքի բանալին…' });
+  const gameTicket = await createLauncherGameTicket(accessToken, playerUsername);
+  const args = buildGameArguments(forge, playerUsername, gameDir, path.join(gameDir, 'assets'), prepared.nativeDirectory, prepared.classpath, gameTicket);
   event.sender.send('launcher:play-progress', { message: 'Գործարկում ենք AW-TechnoMagicRPG 1.7.10-ը…' });
   const gameProcess = spawn('javaw', args, {
     cwd: gameDir,
@@ -1491,4 +1532,5 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
+
 

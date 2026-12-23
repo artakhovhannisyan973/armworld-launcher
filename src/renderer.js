@@ -71,34 +71,47 @@ async function refreshGameStatus() {
 
 let playInProgress = false;
 let launcherUpdateBlocksPlay = true;
+let launcherUpdateState = 'checking';
+let playProgressMessage = '';
+function renderPlayButtonState() {
+  const button = document.getElementById('playButton');
+  button.disabled = playInProgress || launcherUpdateBlocksPlay;
+  if (launcherUpdateBlocksPlay) {
+    button.querySelector('span').textContent = launcherUpdateState === 'downloading'
+      ? 'ԹԱՐՄԱՑՈՒՄԸ ՆԵՐԲԵՌՆՎՈՒՄ Է…'
+      : 'ՍՏՈՒԳՈՒՄ ԵՆՔ ԹԱՐՄԱՑՈՒՄԸ…';
+  } else if (playInProgress) {
+    button.querySelector('span').textContent = /ներբեռնում|տեղադրում|download|install/i.test(playProgressMessage)
+      ? 'ՆԵՐԲԵՌՆՎՈՒՄ Է…'
+      : 'ՊԱՏՐԱՍՏՈՒՄ ԵՆՔ ԽԱՂԸ…';
+  } else {
+    button.querySelector('span').textContent = 'ԽԱՂԱԼ';
+  }
+}
 function applyLauncherUpdateStatus({ message: status, state }) {
   const updateStatus = document.getElementById('launcherUpdateStatus');
   updateStatus.textContent = status;
   updateStatus.dataset.state = state || 'info';
   updateStatus.classList.remove('hidden');
+  launcherUpdateState = state || 'info';
   launcherUpdateBlocksPlay = ['checking', 'downloading', 'ready'].includes(state);
-  const button = document.getElementById('playButton');
-  button.disabled = playInProgress || launcherUpdateBlocksPlay;
-  button.querySelector('span').textContent = launcherUpdateBlocksPlay
-    ? (state === 'downloading' ? 'ԹԱՐՄԱՑՈՒՄԸ ՆԵՐԲԵՌՆՎՈՒՄ Է…' : 'ՍՏՈՒԳՈՒՄ ԵՆՔ ԹԱՐՄԱՑՈՒՄԸ…')
-    : 'ԽԱՂԱԼ';
+  renderPlayButtonState();
 }
 
 document.getElementById('playButton').addEventListener('click', async () => {
   if (playInProgress || launcherUpdateBlocksPlay) return;
   playInProgress = true;
-  const button = document.getElementById('playButton');
   const hint = document.getElementById('gameHint');
   let playNotice = '';
-  button.disabled = true;
-  button.querySelector('span').textContent = 'ՍՏՈՒԳՈՒՄ ԵՆՔ…';
+  playProgressMessage = '';
+  renderPlayButtonState();
   hint.textContent = 'Ստուգում և ներբեռնում ենք պակասող պաշտոնական ֆայլերը…';
   try {
     const result = await window.launcher.play();
     if (result.action === 'game-launch') {
       playNotice = `${result.username} անունով AW-TechnoMagicRPG 1.7.10-ը գործարկվում է։`;
     } else if (result.action === 'already-running') {
-      playNotice = 'Minecraft-ն արդեն աշխատում է։';
+      playNotice = 'Minecraft-ն արդեն բաց է։ Փակիր խաղը և նորից սեղմիր «Խաղալ»։';
     } else {
       playNotice = `Գտնվեց ${result.version}։`;
     }
@@ -106,8 +119,8 @@ document.getElementById('playButton').addEventListener('click', async () => {
     playNotice = error.message || 'Խաղը պատրաստել չհաջողվեց։';
   } finally {
     playInProgress = false;
-    button.disabled = launcherUpdateBlocksPlay;
-    button.querySelector('span').textContent = launcherUpdateBlocksPlay ? 'ԹԱՐՄԱՑՈՒՄԸ ՆԵՐԲԵՌՆՎՈՒՄ Է…' : 'ԽԱՂԱԼ';
+    playProgressMessage = '';
+    renderPlayButtonState();
     await refreshGameStatus();
     if (playNotice) hint.textContent = playNotice;
   }
@@ -118,6 +131,8 @@ window.launcher.onForgeProgress(({ message: progress }) => {
 });
 
 window.launcher.onPlayProgress(({ message: progress }) => {
+  playProgressMessage = progress || '';
+  renderPlayButtonState();
   document.getElementById('gameHint').textContent = progress;
 });
 
