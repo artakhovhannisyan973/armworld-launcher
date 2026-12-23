@@ -794,6 +794,7 @@ async function ensureClientModpack(gameDir, event) {
   await removeMatchingFilesRecursively(modsDirectory, /^EverlastingSkins-.*\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^CoreTweaks-1\.7\.10-0\.3\.3\.2\+nomixin\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^ARMSpawnerCollector-.*\.jar$/i);
+  await removeMatchingFilesRecursively(modsDirectory, /^ArmWorldLauncherAuth-.*\.jar$/i);
   for (const name of await fs.promises.readdir(modsDirectory)) {
     if (/^worldedit-forge-mc1\.7\.10-.*\.jar$/i.test(name)) {
       await fs.promises.rm(path.join(modsDirectory, name), { force: true });
