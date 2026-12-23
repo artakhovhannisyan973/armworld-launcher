@@ -389,9 +389,9 @@ const CLIENT_MODPACK = [
     sha256: 'AC85715FDF40A162D4B360B962A14D64A373535D002C04E4B24DFA51AEAA4B01'
   },
   {
-    name: 'ARMSpawnerCollector-1.1.4.jar',
-    bundledFile: 'ARMSpawnerCollector-1.1.4.jar',
-    sha256: 'AC4E75969F32679B02D7CAB538230DE9B56EEBE5D72EE2FC5EB45820CCEC4D5D'
+    name: 'ARMSpawnerCollector-1.1.5.jar',
+    bundledFile: 'ARMSpawnerCollector-1.1.5.jar',
+    sha256: 'F73CA6DFC7BD8B49A71E317FD455DFEE05B0B8749BC56D15C428B0D5E5E3A797'
   },
   {
     name: 'ArmWorldLauncherAuth-1.0.1.jar',
