@@ -394,9 +394,9 @@ const CLIENT_MODPACK = [
     sha256: 'AC4E75969F32679B02D7CAB538230DE9B56EEBE5D72EE2FC5EB45820CCEC4D5D'
   },
   {
-    name: 'ArmWorldLauncherAuth-1.0.0.jar',
-    bundledFile: 'ArmWorldLauncherAuth-1.0.0.jar',
-    sha256: 'E5FB8F4F127600511A6E3E6B827FE449C8C70E0669078D96F857CAE82E4D1577'
+    name: 'ArmWorldLauncherAuth-1.0.1.jar',
+    bundledFile: 'ArmWorldLauncherAuth-1.0.1.jar',
+    sha256: '59DBF90B4D0EB997891F7B2DBA65701C298433A0975A8AD6F90CA53D04A2E3F5'
   },
   {
     name: 'EverlastingSkins-1.7.10-2.1.0-rc2.jar',
