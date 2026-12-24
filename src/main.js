@@ -54,19 +54,9 @@ let activeGameProcess = null;
 const FORGE_VERSION_ID = '1.7.10-Forge10.13.4.1614-1.7.10';
 const CLIENT_MODPACK = [
   {
-    name: "GravitationSuite.jar",
-    url: "https://www.curseforge.com/api/v1/mods/421184/files/3154046/download",
-    sha256: '352BF5037975F476DB9BFFCAF81692CD5E1782091DFE7EA2DA86C2B631D08CC6'
-  },
-  {
     name: "ic2additions1.7.10-0.9.9.jar",
     url: "https://www.curseforge.com/api/v1/mods/1337653/files/10023799/download",
     sha256: '72A791B990BC192D3C4EE67334764EA4F590A38D4660AA7104992AEF39D07BFB'
-  },
-  {
-    name: "growthcraft-1.7.10-2.7.3-complete.jar",
-    url: "https://www.curseforge.com/api/v1/mods/235092/files/4464624/download",
-    sha256: 'FCB7409EA0026E33DC17CE5CFB9285A7C9320552021C5C1DAEC65DAECE4E0399'
   },
   {
     name: "IC2NuclearControl-2.4.5a.jar",
@@ -79,11 +69,6 @@ const CLIENT_MODPACK = [
     sha256: '8F7DDF60D19903C99B6E72F7AE52FAD7484999E72AFFC6FF0559B0502EC7DFAD'
   },
   {
-    name: "Alfheim-67.jar",
-    url: "https://www.curseforge.com/api/v1/mods/284811/files/8798931/download",
-    sha256: '056200D44ECD4D7DD23052F6BECB84270110E4664F1BDD63E8A4D5645BE80609'
-  },
-  {
     name: "IndustrialExpansion-BETA-v1.1.2-var1.jar",
     url: "https://www.curseforge.com/api/v1/mods/238834/files/2325300/download",
     sha256: '87C70D78307B13348A7788BB5AF09E3BC4CD08A8444B41F9448F61B6AA879158'
@@ -92,16 +77,6 @@ const CLIENT_MODPACK = [
     name: "BRCore-1.7.10-1.0.jar",
     url: "https://www.curseforge.com/api/v1/mods/237591/files/2315773/download",
     sha256: '883D9B8A2438BB1497151FD16E09D672C264D94E525EA647A3F8A328725A1626'
-  },
-  {
-    name: "AppleCore-mc1.7.10-3.1.1.jar",
-    url: "https://www.curseforge.com/api/v1/mods/224472/files/2530879/download",
-    sha256: 'C2394350C58B71229B869FD2B1E2FEE5DF7B4C1672EFFC72478D8454A0A2060C'
-  },
-  {
-    name: "1.7.10-ASJCore-1.7.0.3.jar",
-    url: "https://cdn.modrinth.com/data/ZOxCC8DJ/versions/Q6zjwngG/1.7.10-ASJCore-1.7.0.3.jar",
-    sha256: '79400801CBF6361B1E6F0B40AE1A61400F3A1107C35AF273AB7C363D3038D065'
   },
   {
     name: "PowerUtils-1.7.10-1.0.4.jar",
@@ -846,6 +821,23 @@ async function ensureThaumicBasesEnchantmentConfig(gameDir) {
 async function ensureClientModpack(gameDir, event) {
   const modsDirectory = path.join(gameDir, 'mods');
   await fs.promises.mkdir(modsDirectory, { recursive: true });
+  // Preserve incompatible older pack files outside the Forge mods directory.
+  const incompatiblePackFiles = new Set([
+    'GravitationSuite.jar', 'growthcraft-1.7.10-2.7.3-complete.jar',
+    'Alfheim-67.jar', 'AppleCore-mc1.7.10-3.1.1.jar', '1.7.10-ASJCore-1.7.0.3.jar'
+  ]);
+  async function quarantineIncompatibleMods(directory) {
+    for (const entry of await fs.promises.readdir(directory, { withFileTypes: true })) {
+      const source = path.join(directory, entry.name);
+      if (entry.isDirectory()) await quarantineIncompatibleMods(source);
+      else if (entry.isFile() && incompatiblePackFiles.has(entry.name)) {
+        const disabled = path.join(gameDir, 'mods-disabled', 'thermos-compatibility');
+        await fs.promises.mkdir(disabled, { recursive: true });
+        await fs.promises.rename(source, path.join(disabled, Date.now() + '-' + entry.name));
+      }
+    }
+  }
+  await quarantineIncompatibleMods(modsDirectory);
   // Clean old libraries and the Reika mods that are incompatible with Thermos.
   await removeMatchingFilesRecursively(modsDirectory, /^(CodeChickenCore|CodeChickenLib|ForgeMultipart)-.*\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^(DragonAPI|RotaryCraft|ReactorCraft)-.*\.jar$/i);
