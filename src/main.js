@@ -54,6 +54,11 @@ let activeGameProcess = null;
 const FORGE_VERSION_ID = '1.7.10-Forge10.13.4.1614-1.7.10';
 const CLIENT_MODPACK = [
   {
+    name: 'GraviSuite-1.7.10-2.0.3.jar',
+    url: 'https://forum.industrial-craft.net/core/file-download/8999/',
+    sha256: '713DC2248488934FC04D6BD62EB27BE374BDC4BAF428EEABCB2FD98257496A3B'
+  },
+  {
     name: "ic2additions1.7.10-0.9.9.jar",
     url: "https://www.curseforge.com/api/v1/mods/1337653/files/10023799/download",
     sha256: '72A791B990BC192D3C4EE67334764EA4F590A38D4660AA7104992AEF39D07BFB'
@@ -721,10 +726,11 @@ async function downloadPinnedClientMod(mod, destination, event) {
   const isCurseForgeFile = url.hostname === 'www.curseforge.com' && /^\/api\/v1\/mods\/\d+\/files\/\d+\/download$/.test(url.pathname);
   const isForgeCdnFile = url.hostname === 'edge.forgecdn.net' && /^\/files\/\d+\/\d+\/[^/]+\.jar$/i.test(url.pathname);
   const isModrinthAsjCore = url.origin === 'https://cdn.modrinth.com' && url.pathname === '/data/ZOxCC8DJ/versions/Q6zjwngG/1.7.10-ASJCore-1.7.0.3.jar';
+  const isIndustrialCraftForumGraviSuite = url.origin === 'https://forum.industrial-craft.net' && url.pathname === '/core/file-download/8999/';
   const isIndustrialCraftForumPowerUtils = url.origin === 'https://forum.industrial-craft.net' && url.pathname === '/core/file-download/9346/';
   const isMcArchiveFile = url.hostname === 'b2.mcarchive.net'
     && /^\/file\/mcarchive\/[a-f0-9]{64}\/[^/]+\.jar$/i.test(url.pathname);
-  if (url.protocol !== 'https:' || (!isGithubRelease && !isGithubModArchive && !isCurseForgeFile && !isForgeCdnFile && !isMcArchiveFile && !isModrinthAsjCore && !isIndustrialCraftForumPowerUtils)) {
+  if (url.protocol !== 'https:' || (!isGithubRelease && !isGithubModArchive && !isCurseForgeFile && !isForgeCdnFile && !isMcArchiveFile && !isModrinthAsjCore && !isIndustrialCraftForumPowerUtils && !isIndustrialCraftForumGraviSuite)) {
     throw new Error(`Մոդի ներբեռնման հասցեն հաստատված աղբյուրից չէ (${url.hostname})։`);
   }
   try {
@@ -745,6 +751,7 @@ async function downloadPinnedClientMod(mod, destination, event) {
     || finalUrl.hostname === 'api.curseforge.com'
     || finalUrl.hostname === 'b2.mcarchive.net'
     || (isModrinthAsjCore && finalUrl.origin === url.origin && finalUrl.pathname === url.pathname)
+    || (isIndustrialCraftForumGraviSuite && finalUrl.origin === url.origin && finalUrl.pathname === url.pathname)
     || (isIndustrialCraftForumPowerUtils && finalUrl.origin === url.origin && finalUrl.pathname === url.pathname);
   if (finalUrl.protocol !== 'https:' || !allowedFinalHost) {
     throw new Error(`Մոդի ներբեռնման host-ը հաստատված չէ (${finalUrl.hostname})։`);
