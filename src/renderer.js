@@ -185,7 +185,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     await refreshGameStatus();
     await refreshServerStatus();
   } catch (error) {
-    message.textContent = error.message || 'Պահված մուտքը ստուգել չհաջողվեց։';
+    message.textContent = 'Կայքի հետ կապը չհաջողվեց։ Ստուգիր ինտերնետը և փորձիր կրկին։';
   } finally {
     button.disabled = false;
   }

@@ -486,14 +486,14 @@ function getGameDir() {
 
 function loadConfig() {
   const configPath = path.join(app.getPath('userData'), 'launcher.config.json');
-  const defaults = { apiBaseUrl: 'https://artak.taild2a9d6.ts.net/api/launcher', allowInsecureLocalHttp: true };
+  const defaults = { apiBaseUrl: 'https://armworld.shares.zrok.io/api/launcher', allowInsecureLocalHttp: false };
   if (!fs.existsSync(configPath)) return defaults;
   try {
     const saved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     const merged = { ...defaults, ...saved };
     try {
       const savedUrl = new URL(merged.apiBaseUrl);
-      if (['armworld.mywebcommunity.org', 'armworld.am', '25.3.9.105', 'armworld.free.nf', 'armworld.cu.ma'].includes(savedUrl.hostname.toLowerCase()) ||
+      if (['armworld.mywebcommunity.org', 'armworld.am', '25.3.9.105', 'armworld.free.nf', 'armworld.cu.ma', 'artak.taild2a9d6.ts.net', 'craft-replication-appreciation-worth.trycloudflare.com'].includes(savedUrl.hostname.toLowerCase()) ||
           (savedUrl.hostname.toLowerCase() === 'armworld.cu.ma' && savedUrl.protocol === 'http:')) {
         merged.apiBaseUrl = defaults.apiBaseUrl;
         fs.writeFileSync(configPath, JSON.stringify(merged, null, 2), { mode: 0o600 });
@@ -546,9 +546,18 @@ async function saveRememberedToken(token) {
   await fs.promises.rename(temporary, file);
 }
 
+// zrok documents this header for non-interactive clients.
+function fetchArmWorldApi(url, options = {}) {
+  const target = new URL(url);
+  if (target.hostname === 'armworld.shares.zrok.io') {
+    return fetch(target, { ...options, redirect: 'error', headers: { ...options.headers, skip_zrok_interstitial: '1' } });
+  }
+  return fetch(target, options);
+}
+
 async function validateAccessToken(token) {
   const apiUrl = await getApiUrl();
-  const response = await fetch(new URL('validate', apiUrl.toString().replace(/\/$/, '') + '/'), {
+  const response = await fetchArmWorldApi(new URL('validate', apiUrl.toString().replace(/\/$/, '') + '/'), {
     method: 'GET', redirect: 'error', headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(15000)
   });
@@ -582,7 +591,7 @@ function createWindow() {
 ipcMain.handle('launcher:login', async (_event, credentials) => {
   const apiUrl = await getApiUrl();
 
-  const response = await fetch(new URL('login', apiUrl.toString().replace(/\/$/, '') + '/'), {
+  const response = await fetchArmWorldApi(new URL('login', apiUrl.toString().replace(/\/$/, '') + '/'), {
     method: 'POST',
     redirect: 'error',
     headers: { 'Content-Type': 'application/json' },
@@ -1374,7 +1383,7 @@ function isArmWorldGameAlreadyRunning(gameDir) {
 
 async function createLauncherGameTicket(token, username) {
   const apiUrl = await getApiUrl();
-  const response = await fetch(new URL('game-ticket', apiUrl.toString().replace(/\/$/, '') + '/'), {
+  const response = await fetchArmWorldApi(new URL('game-ticket', apiUrl.toString().replace(/\/$/, '') + '/'), {
     method: 'POST',
     redirect: 'error',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -1446,7 +1455,7 @@ ipcMain.handle('launcher:play', async (event) => {
 });
 
 ipcMain.handle('launcher:open-site', async () => {
-  await shell.openExternal('https://artak.taild2a9d6.ts.net/');
+  await shell.openExternal('https://armworld.shares.zrok.io/');
 });
 
 function encodeVarInt(value) {
@@ -1556,7 +1565,7 @@ async function getServerStatus() {
   try {
     const apiUrl = await getApiUrl();
     const statusUrl = new URL('/api/server-status.php?server=armworld', apiUrl.origin);
-    const response = await fetch(statusUrl, { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    const response = await fetchArmWorldApi(statusUrl, { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(10000) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.online !== 'boolean') throw new Error('Server status endpoint returned an invalid response.');
     const websiteStatus = {
