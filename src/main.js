@@ -54,9 +54,9 @@ let activeGameProcess = null;
 const FORGE_VERSION_ID = '1.7.10-Forge10.13.4.1614-1.7.10';
 const CLIENT_MODPACK = [
   {
-    name: 'AW-Avaritia-addon-1.2.8.jar',
-    bundledFile: 'AW-Avaritia-addon-1.2.8.jar',
-    sha256: 'E67CD231DFA4E22A97CCAAD0027D0340FA236FCBCF0F87E79C415D4A13A9247E'
+    name: 'AW-Avaritia-addon-1.2.9.jar',
+    bundledFile: 'AW-Avaritia-addon-1.2.9.jar',
+    sha256: '7ED833547BF9F08E578AF076032D63A978BFA1945D8BBE488EEF0CFDA9CE4C38'
   },
   {
     name: 'GraviSuite-1.7.10-2.0.3.jar',
@@ -866,7 +866,7 @@ async function ensureClientModpack(gameDir, event) {
   await removeMatchingFilesRecursively(modsDirectory, /^EverlastingSkins-.*\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^CoreTweaks-1\.7\.10-0\.3\.3\.2\+nomixin\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^ARMSpawnerCollector-.*\.jar$/i);
-  await removeMatchingFilesRecursively(modsDirectory, /^(?!AW-Avaritia-addon-1\.2\.8\.jar$)(?:AW-Avaritia-addon|ARM-Avaritia-Automation)-.*\.jar$/i);
+  await removeMatchingFilesRecursively(modsDirectory, /^(?!AW-Avaritia-addon-1\.2\.9\.jar$)(?:AW-Avaritia-addon|ARM-Avaritia-Automation)-.*\.jar$/i);
   await removeMatchingFilesRecursively(modsDirectory, /^ArmWorldLauncherAuth-.*\.jar$/i);
   for (const name of await fs.promises.readdir(modsDirectory)) {
     if (/^worldedit-forge-mc1\.7\.10-.*\.jar$/i.test(name)) {
