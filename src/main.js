@@ -877,6 +877,25 @@ async function ensureClientModpack(gameDir, event) {
     await downloadPinnedClientMod(mod, path.join(modsDirectory, mod.name), event);
   }
 
+  // Aroma1997Core reads this setting when Minecraft starts.
+  const aromaConfigPath = path.join(gameDir, 'config', 'aroma1997', 'Aroma1997Core.cfg');
+  await fs.promises.mkdir(path.dirname(aromaConfigPath), { recursive: true });
+  let aromaConfig;
+  try { aromaConfig = await fs.promises.readFile(aromaConfigPath, 'utf8'); }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    aromaConfig = 'general {\n    B:checkVersion=false\n}\n';
+  }
+  let updatedAromaConfig = aromaConfig.replace(/(B:checkVersion=)true\b/g, '$1false');
+  if (!/B:checkVersion\s*=/.test(updatedAromaConfig)) {
+    if (/general\s*\{/.test(updatedAromaConfig)) {
+      updatedAromaConfig = updatedAromaConfig.replace(/general\s*\{/, '$&\n    B:checkVersion=false');
+    } else {
+      updatedAromaConfig += '\n\ngeneral {\n    B:checkVersion=false\n}\n';
+    }
+  }
+  await fs.promises.writeFile(aromaConfigPath, updatedAromaConfig, 'utf8');
+
 const coreTweaksConfigPath = path.join(gameDir, 'config', 'coretweaks.cfg');
   await fs.promises.mkdir(path.dirname(coreTweaksConfigPath), { recursive: true });
   let coreTweaksConfig = '';
