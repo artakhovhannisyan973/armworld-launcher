@@ -466,7 +466,7 @@ const CLIENT_MODPACK = [
   {
     name: 'InventoryTweaks-1.59-dev-152.jar',
     bundledFile: 'InventoryTweaks-1.59-dev-152.jar',
-    sha256: '87DCA4633A02EB9631AE772758D70BEC47B71063E7BBD18ADEB1714E2402887D'
+    sha256: '03AA8F9A012C2A34748648B8556C4391CA985BCE744C4A589001C222F978BA04'
   },
   {
     name: 'BotanicalAddons-r0.1.20-1.jar',
