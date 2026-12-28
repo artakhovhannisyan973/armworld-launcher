@@ -466,7 +466,7 @@ const CLIENT_MODPACK = [
   {
     name: 'InventoryTweaks-1.59-dev-152.jar',
     bundledFile: 'InventoryTweaks-1.59-dev-152.jar',
-    sha256: '03AA8F9A012C2A34748648B8556C4391CA985BCE744C4A589001C222F978BA04'
+    sha256: '87DCA4633A02EB9631AE772758D70BEC47B71063E7BBD18ADEB1714E2402887D'
   },
   {
     name: 'BotanicalAddons-r0.1.20-1.jar',
@@ -917,6 +917,7 @@ const coreTweaksConfigPath = path.join(gameDir, 'config', 'coretweaks.cfg');
   else coreTweaksConfig = `${coreTweaksConfig.trimEnd()}\n\ntransformer_cache {\n    S:_enabled=false\n}\n`;
   await fs.promises.writeFile(coreTweaksConfigPath, coreTweaksConfig, 'utf8');
 
+  await ensureQuietNotifications(gameDir);
   await ensureThaumicBasesEnchantmentConfig(gameDir);
 
   const questThemeSource = path.join(__dirname, 'assets', 'ArmWorldQuestTheme');
@@ -1026,6 +1027,32 @@ async function ensureNEIOverlayVisible(gameDir) {
     config = `inventory.hidden=false\n${config}`;
   }
   await fs.promises.writeFile(configPath, config, 'utf8');
+}
+
+async function ensureQuietNotifications(gameDir) {
+  const configDir = path.join(gameDir, 'config');
+  await fs.promises.mkdir(configDir, { recursive: true });
+  const chicken = path.join(configDir, 'CodeChickenCore.cfg');
+  let cfg = '';
+  try { cfg = await fs.promises.readFile(chicken, 'utf8'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (/checkUpdates\s*=\s*(?:true|false)/.test(cfg)) cfg = cfg.replace(/checkUpdates\s*=\s*(?:true|false)/g, 'checkUpdates=false');
+  else cfg += '\ncheckUpdates=false\n';
+  await fs.promises.writeFile(chicken, cfg, 'utf8');
+  const journeyDir = path.join(gameDir, 'journeymap', 'config', '5.2');
+  await fs.promises.mkdir(journeyDir, { recursive: true });
+  const journey = path.join(journeyDir, 'journeymap.core.config');
+  let core = '';
+  try { core = await fs.promises.readFile(journey, 'utf8'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (!core.trim()) core = '{\n  "announceMod": false,\n  "checkUpdates": false\n}\n';
+  else {
+    for (const key of ['announceMod', 'checkUpdates']) {
+      const pattern = new RegExp('("' + key + '"\\s*:\\s*)(?:true|false)', 'g');
+      core = core.replace(pattern, '$1false');
+    }
+  }
+  await fs.promises.writeFile(journey, core, 'utf8');
 }
 
 async function ensureCustomMainMenu(gameDir) {
