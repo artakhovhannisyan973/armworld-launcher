@@ -1044,6 +1044,13 @@ async function removeIncompatibleLoadingScreen(gameDir) {
   await fs.promises.mkdir(configDirectory, { recursive: true });
   await fs.promises.writeFile(path.join(configDirectory, 'splash.properties'),
     'enabled=false\n', 'utf8');
+  // Put the branded splash resource before the verified vanilla client on the
+  // classpath. Keep the original Minecraft JAR intact for integrity checks.
+  const brandingDirectory = path.join(gameDir, 'armworld-branding');
+  const splashDirectory = path.join(brandingDirectory, 'assets', 'minecraft', 'textures', 'gui', 'title');
+  await fs.promises.mkdir(splashDirectory, { recursive: true });
+  await fs.promises.copyFile(path.join(__dirname, 'assets', 'armworld-loading.png'),
+    path.join(splashDirectory, 'mojang.png'));
 
 }
 
@@ -1451,7 +1458,7 @@ function offlineUuid(username) {
 function buildGameArguments(version, username, gameDir, assetsDirectory, nativeDirectory, classpath, gameTicket) {
   const separator = process.platform === 'win32' ? ';' : ':';
   const jarPath = path.join(gameDir, 'versions', '1.7.10', '1.7.10.jar');
-  const args = ['-Xmx2G', `-Djava.library.path=${nativeDirectory}`, `-Darmworld.launcher.token=${gameTicket || ''}`, '-cp', [jarPath, ...classpath].join(separator), version.mainClass];
+  const args = ['-Xmx2G', `-Djava.library.path=${nativeDirectory}`, `-Darmworld.launcher.token=${gameTicket || ''}`, '-cp', [path.join(gameDir, 'armworld-branding'), jarPath, ...classpath].join(separator), version.mainClass];
   const replacements = {
     '${auth_player_name}': username,
     '${version_name}': FORGE_VERSION_ID,
