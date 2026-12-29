@@ -64,7 +64,7 @@ const CLIENT_MODPACK = [
   {
     name: 'tabfaces-1.0.16.jar',
     bundledFile: 'tabfaces-1.0.16-armworld-chat.jar',
-    sha256: '05DADB01B7575594E7ADAF6BA9D7A47A94619F1C8931519E15F21EB0C7948BCD'
+    sha256: '57887D0BD524AEB30DDE4CAAC54D5677B5F60588D47D99E475AB28D27906FBC6'
   },
   {
     name: 'mod_chatBubbles-1.0.0_for_1.7.10.litemod',
@@ -1001,7 +1001,7 @@ const coreTweaksConfigPath = path.join(gameDir, 'config', 'coretweaks.cfg');
   if (!apiPath || apiPath === apiUrl.pathname.replace(/\/$/, '')) {
     throw new Error('Կայքի API կարգավորումից skin-ի հասցեն կազմել չհաջողվեց։');
   }
-  const skinUrl = `${apiUrl.origin}${apiPath}/skin-by-username.php?nickname={nickname}`;
+  const skinUrl = 'https://artak.taild2a9d6.ts.net/api/skin-by-username.php?nickname={nickname}';
   const config = {
     enableSkin: true,
     enableCape: false,
