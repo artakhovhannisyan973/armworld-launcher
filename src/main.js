@@ -1058,7 +1058,7 @@ async function removeIncompatibleLoadingScreen(gameDir) {
     path.join(textureDir, 'armworld-splash-blank.png'));
   const agent = await fs.promises.readFile(path.join(__dirname, 'assets', 'armworld-single-splash-agent.jar'));
   if (crypto.createHash('sha256').update(agent).digest('hex').toUpperCase() !==
-      '74FA0241B69FB74127D5F7DD35DFEEC574F62B4855F43EAFFFB039286A3FE107') {
+      '3CFC487C88388E577894D818078D07A5846FA3A82916790606C48321443657F0') {
     throw new Error('Բեռնման էկրանի կարգավորման ստուգումը չանցավ։');
   }
   const agentPath = path.join(gameDir, 'armworld-single-splash-agent.jar');

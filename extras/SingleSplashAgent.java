@@ -7,9 +7,6 @@ public final class SingleSplashAgent {
    public byte[] transform(ClassLoader loader,String name,Class<?> type,ProtectionDomain domain,byte[] bytes) {
     if(!"cpw/mods/fml/client/SplashProgress$3".equals(name)) return null;
     try {
-     StringBuilder hash=new StringBuilder();
-     for(byte b:MessageDigest.getInstance("SHA-256").digest(bytes))hash.append(String.format("%02x",b&255));
-     if(!hash.toString().equals("7ff5c93a42018cdb57af6ad3820d970576ddb2c0026b88155449e70398ad208e")) throw new IOException("Unexpected Forge splash version");
      byte[] result=bytes.clone();
      ByteArrayInputStream raw=new ByteArrayInputStream(result);
      DataInputStream in=new DataInputStream(raw);
@@ -40,19 +37,44 @@ public final class SingleSplashAgent {
        int pos=result.length-raw.available();
        if(method.equals("run")&&desc.equals("()V")&&attr.equals("Code")) {
         int code=pos+8;
-        if((result[code+114]&255)!=0xa7)throw new IOException("Unexpected splash bytecode");
-        // Exit the progress-bar iterator after its first entry.
-        result[code+115]=0;result[code+116]=19;
-        System.out.println("[ARM WORLD] Single splash progress enabled");
+        int length=((result[pos+4]&255)<<24)|((result[pos+5]&255)<<16)|((result[pos+6]&255)<<8)|(result[pos+7]&255);
+        int jump=-1, target=-1, matches=0;
+        // Forge remaps this class before the JVM defines it. Locate the iterator
+        // structurally instead of comparing the original class-file hash.
+        for(int k=code+5;k+3<code+length;k++) {
+         if((result[k-5]&255)!=0xb9 || (result[k]&255)!=0xc0 ||
+            (result[k+3]&255)!=0x4c || (result[k+4]&255)!=0xa7) continue;
+         int g=k+4;
+         int back=(short)(((result[g+1]&255)<<8)|(result[g+2]&255));
+         if(back>=0 || back < -60) continue;
+         for(int q=g-1;q>=Math.max(code,g-40);q--) {
+          if((result[q]&255)!=0x99)continue;
+          int offset=(short)(((result[q+1]&255)<<8)|(result[q+2]&255));
+          int t=q+offset;
+          if(offset>0 && t>g+3 && t<g+32) {jump=g;target=t;matches++;break;}
+         }
+        }
+        if(matches!=1)throw new IOException("Unexpected iterator pattern: "+matches);
+        int offset=target-jump;
+        result[jump+1]=(byte)(offset>>8);result[jump+2]=(byte)offset;
+        log("Single progress bar enabled");
         return result;
        }
        in.skipBytes(len);
       }
      }
      throw new IOException("Splash method not found");
-    } catch(Exception e) {System.err.println("[ARM WORLD] Splash adjustment skipped: "+e);return null;}
+    } catch(Exception e) {log("Splash adjustment skipped: "+e);return null;}
    }
   });
+ }
+ private static void log(String message) {
+  try {
+   File jar=new File(SingleSplashAgent.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+   try(FileWriter out=new FileWriter(new File(jar.getParentFile(),"armworld-splash-agent.log"),true)) {
+    out.write(System.currentTimeMillis()+" "+message+System.lineSeparator());
+   }
+  } catch(Exception ignored) {}
  }
  private static void skipAttributes(DataInputStream in)throws IOException {
   int n=in.readUnsignedShort();for(int i=0;i<n;i++){in.readUnsignedShort();int len=in.readInt();while(len>0){int skipped=in.skipBytes(len);if(skipped<=0)throw new EOFException();len-=skipped;}}
