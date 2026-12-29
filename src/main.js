@@ -626,6 +626,60 @@ function createWindow() {
   window.loadFile(path.join(__dirname, 'index.html'));
 }
 
+async function showGameStartupLogo(gameDir) {
+  const splash = new BrowserWindow({
+    width: 854,
+    height: 480,
+    center: true,
+    frame: false,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    backgroundColor: '#f8f8f8',
+    show: false,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  const close = () => { if (!splash.isDestroyed()) splash.close(); };
+  try {
+    await splash.loadFile(path.join(__dirname, 'startup-logo.html'));
+    splash.showInactive();
+  } catch {
+    close();
+    return { close, watch: () => {} };
+  }
+  const logPath = path.join(gameDir, 'logs', 'latest.log');
+  let initialTime = 0;
+  try { initialTime = (await fs.promises.stat(logPath)).mtimeMs; } catch {}
+  return {
+    close,
+    watch: (gameProcess) => {
+      const started = Date.now();
+      const timer = setInterval(async () => {
+        if (splash.isDestroyed()) { clearInterval(timer); return; }
+        if (Date.now() - started > 90000) { clearInterval(timer); close(); return; }
+        try {
+          const stat = await fs.promises.stat(logPath);
+          if (stat.mtimeMs <= initialTime) return;
+          const file = await fs.promises.open(logPath, 'r');
+          try {
+            const length = Math.min(stat.size, 65536);
+            const buffer = Buffer.alloc(length);
+            await file.read(buffer, 0, length, stat.size - length);
+            if (buffer.toString('utf8').includes('Reloading ResourceManager:')) {
+              clearInterval(timer);
+              setTimeout(close, 1200);
+            }
+          } finally { await file.close(); }
+        } catch {}
+      }, 500);
+      gameProcess.once('exit', () => { clearInterval(timer); close(); });
+      gameProcess.once('error', () => { clearInterval(timer); close(); });
+      splash.once('closed', () => clearInterval(timer));
+    }
+  };
+}
+
 ipcMain.handle('launcher:login', async (_event, credentials) => {
   const apiUrl = await getApiUrl();
 
@@ -1560,12 +1614,14 @@ ipcMain.handle('launcher:play', async (event) => {
     `-Darmworld.server.host=${GAME_SERVER_HOST}`,
     `-Darmworld.server.port=${GAME_SERVER_PORT}`
   );
+  const startupLogo = await showGameStartupLogo(gameDir);
   const gameProcess = spawn('javaw', args, {
     cwd: gameDir,
     detached: true,
     stdio: 'ignore',
     windowsHide: false
   });
+  startupLogo.watch(gameProcess);
   gameProcess.once('exit', (code) => {
     bridge.close();
     if (activeReconnectBridge === bridge) activeReconnectBridge = null;
@@ -1587,7 +1643,8 @@ ipcMain.handle('launcher:play', async (event) => {
   activeGameProcess = gameProcess;
   if (gameProcess.exitCode != null || gameProcess.signalCode != null) activeGameProcess = null;
   gameProcess.unref();
-  BrowserWindow.getAllWindows().forEach((window) => window.close());
+  const launcherWindow = BrowserWindow.fromWebContents(event.sender);
+  if (launcherWindow && !launcherWindow.isDestroyed()) launcherWindow.close();
   return { action: 'game-launch', username: playerUsername };
 });
 
