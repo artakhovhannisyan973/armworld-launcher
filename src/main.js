@@ -63,8 +63,8 @@ const CLIENT_MODPACK = [
   },
   {
     name: 'tabfaces-1.0.16.jar',
-    url: 'https://edge.forgecdn.net/files/8185/707/tabfaces-1.0.16.jar',
-    sha256: 'ED417BF052B4FF36756E79493AE3748BF0E21AC0F6021A184DFED25DAE012BEC'
+    bundledFile: 'tabfaces-1.0.16-armworld-chat.jar',
+    sha256: '05DADB01B7575594E7ADAF6BA9D7A47A94619F1C8931519E15F21EB0C7948BCD'
   },
   {
     name: 'mod_chatBubbles-1.0.0_for_1.7.10.litemod',
