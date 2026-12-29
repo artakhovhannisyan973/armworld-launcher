@@ -1,8 +1,10 @@
-# Single Forge splash progress bar
+# Forge splash text
 
-SingleSplashAgent.java is a Java 8 instrumentation agent. It identifies the progress iterator in the remapped
-Forge 10.13.4.1614 SplashProgress$3 class and uses only its first entry.
-Diagnostics are appended to armworld-splash-agent.log in the game directory. The original Forge jar remains unchanged.
-Compile with Java 8, then package SingleSplashAgent.class and
+SingleSplashAgent.java replaces only the splash drawing method with a fixed
+Reloading Resources... label. Forge continues tracking its own progress.
+The agent identifies the remapped Forge 1.7.10 class at load time and writes
+diagnostics to armworld-splash-agent.log in the game directory.
+
+Compile with Java 8 and package SingleSplashAgent.class and
 SingleSplashAgent$1.class in a jar with Premain-Class: SingleSplashAgent.
-The launcher supplies a blank corner texture and keeps Mojang's default logo.
+The original Forge jar remains unchanged.
