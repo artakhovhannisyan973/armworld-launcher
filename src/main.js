@@ -56,6 +56,11 @@ let activeReconnectBridge = null;
 const FORGE_VERSION_ID = '1.7.10-Forge10.13.4.1614-1.7.10';
 const CLIENT_MODPACK = [
   {
+    name: 'OptiFine_1.7.10_HD_U_E7.jar',
+    officialOptifine: true,
+    sha256: '8BCD9D83DE001A0591F498105F369F070C47D2C9192774D5A5B69F646E44FAB4'
+  },
+  {
     name: 'SmoothFont-1.7.10-1.15.3.jar',
     url: 'https://edge.forgecdn.net/files/2614/474/SmoothFont-1.7.10-1.15.3.jar',
     sha256: '535BB759B7D0FCD321E083043A8945B0DC60A111CAA2E0978C753CDED44DD5AC'
@@ -726,7 +731,33 @@ async function downloadVerifiedFile(url, destination, sha1, size, progressMessag
   await fs.promises.rename(temporary, destination);
 }
 
+async function downloadOfficialOptifine(mod, destination, event) {
+  try {
+    const existing = await fs.promises.readFile(destination);
+    if (crypto.createHash('sha256').update(existing).digest('hex').toUpperCase() === mod.sha256) return;
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  event?.sender.send('launcher:play-progress', { message: 'Ներբեռնում ենք OptiFine-ը պաշտոնական կայքից…' });
+  const landing = 'https://optifine.net/adloadx?f=OptiFine_1.7.10_HD_U_E7.jar';
+  const page = await fetch(landing, { redirect: 'error', signal: AbortSignal.timeout(45000) });
+  if (!page.ok) throw new Error('OptiFine-ի պաշտոնական էջը հասանելի չէ։');
+  const html = await page.text();
+  const match = html.match(/href=['"]((?:\/)?downloadx\?f=OptiFine_1\.7\.10_HD_U_E7\.jar&(?:amp;)?x=[a-f0-9]+)['"]/i);
+  if (!match) throw new Error('OptiFine-ի ներբեռնման հղումը չի գտնվել։');
+  const url = new URL(match[1].replace(/&amp;/g, '&'), landing);
+  if (url.origin !== 'https://optifine.net' || url.pathname !== '/downloadx') throw new Error('OptiFine-ի հղումը անվավեր է։');
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(90000) });
+  if (!response.ok) throw new Error('OptiFine-ը ներբեռնել չհաջողվեց։');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase() !== mod.sha256) throw new Error('OptiFine-ի ստուգումը չանցավ։');
+  await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+  const temporary = destination + '.download';
+  await fs.promises.writeFile(temporary, bytes);
+  await fs.promises.rm(destination, { force: true });
+  await fs.promises.rename(temporary, destination);
+}
+
 async function downloadPinnedClientMod(mod, destination, event) {
+  if (mod.officialOptifine) return downloadOfficialOptifine(mod, destination, event);
   if (mod.bundledFile) {
     const bundledPath = path.join(__dirname, 'assets', mod.bundledFile);
     const bytes = await fs.promises.readFile(bundledPath);
