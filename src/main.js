@@ -398,8 +398,8 @@ const CLIENT_MODPACK = [
   },
   {
     name: 'Dynamic.Lights-1.3.9abugfix2024.jar',
-    url: 'https://www.curseforge.com/api/v1/mods/227874/files/5404435/download',
-    sha256: 'B1EBA64BA487852C030FB439E3867240C8FEFAF9335B8F534A35F2649E1680B9'
+    bundledFile: 'Dynamic.Lights-1.3.9abugfix2024.jar',
+    sha256: 'CFD12199F98B433CFFE82A95D26D128CAFE7A38E3777A0CC76EBF2F3D695F1AB'
   },
   {
     name: 'Chisel-2.9.5.11.jar',
@@ -494,7 +494,7 @@ const CLIENT_MODPACK = [
   {
     name: 'InventoryTweaks-1.59-dev-152.jar',
     bundledFile: 'InventoryTweaks-1.59-dev-152.jar',
-    sha256: '03AA8F9A012C2A34748648B8556C4391CA985BCE744C4A589001C222F978BA04'
+    sha256: '489272921B0BF7B679F173D7FC36CAF86992BA385B92B6878527B5BBFBDFBFDF'
   },
   {
     name: 'BotanicalAddons-r0.1.20-1.jar',
