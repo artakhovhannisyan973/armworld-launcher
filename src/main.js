@@ -56,6 +56,21 @@ let activeReconnectBridge = null;
 const FORGE_VERSION_ID = '1.7.10-Forge10.13.4.1614-1.7.10';
 const CLIENT_MODPACK = [
   {
+    name: 'tabbychat-1.12.2.jar',
+    url: 'https://edge.forgecdn.net/files/5105/705/tabbychat-1.12.2.jar',
+    sha256: 'DBA6369FFD3E7570E2AC4D5BB34624566EC569E80B8747FBA6E6D8DFE5766F88'
+  },
+  {
+    name: 'tabfaces-1.0.16.jar',
+    url: 'https://edge.forgecdn.net/files/8185/707/tabfaces-1.0.16.jar',
+    sha256: 'ED417BF052B4FF36756E79493AE3748BF0E21AC0F6021A184DFED25DAE012BEC'
+  },
+  {
+    name: 'mod_chatBubbles-1.0.0_for_1.7.10.litemod',
+    url: 'https://edge.forgecdn.net/files/2254/746/mod_chatBubbles-1.0.0_for_1.7.10.litemod',
+    sha256: '12C62AAABF80646CE390B6170514B610000D3350ACE5A40D87E7DE81B3D23D49'
+  },
+  {
     name: 'OptiFine_1.7.10_HD_U_E7.jar',
     officialOptifine: true,
     sha256: '8BCD9D83DE001A0591F498105F369F070C47D2C9192774D5A5B69F646E44FAB4'
@@ -781,7 +796,7 @@ async function downloadPinnedClientMod(mod, destination, event) {
   const isGithubModArchive = url.hostname === 'media.githubusercontent.com'
     && url.pathname.startsWith('/media/JasonMcRay/InfiTech-1.7/master/mods/1.7.10/');
   const isCurseForgeFile = url.hostname === 'www.curseforge.com' && /^\/api\/v1\/mods\/\d+\/files\/\d+\/download$/.test(url.pathname);
-  const isForgeCdnFile = url.hostname === 'edge.forgecdn.net' && /^\/files\/\d+\/\d+\/[^/]+\.jar$/i.test(url.pathname);
+  const isForgeCdnFile = url.hostname === 'edge.forgecdn.net' && /^\/files\/\d+\/\d+\/[^/]+\.(?:jar|litemod)$/i.test(url.pathname);
   const isModrinthAsjCore = url.origin === 'https://cdn.modrinth.com' && url.pathname === '/data/ZOxCC8DJ/versions/Q6zjwngG/1.7.10-ASJCore-1.7.0.3.jar';
   const isIndustrialCraftForumGraviSuite = url.origin === 'https://forum.industrial-craft.net' && url.pathname === '/core/file-download/8999/';
   const isIndustrialCraftForumPowerUtils = url.origin === 'https://forum.industrial-craft.net' && url.pathname === '/core/file-download/9346/';
@@ -1279,6 +1294,27 @@ function getLibraryArtifact(library) {
   return { path: relativePath, url: new URL(relativePath, base).toString() };
 }
 
+async function ensureLiteLoader(gameDir) {
+  const destination = path.join(gameDir, 'libraries', 'com', 'mumfrey', 'liteloader', '1.7.10', 'liteloader-1.7.10.jar');
+  const expected = 'A30E91E7ABFCF482FD740893A207E2E00EB6A24D3909BFA2939A13B3C1703B7B';
+  try {
+    const bytes = await fs.promises.readFile(destination);
+    if (crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase() === expected) return destination;
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const response = await fetch('https://bmclapi2.bangbang93.com/maven/com/mumfrey/liteloader/1.7.10/liteloader-1.7.10.jar', {
+    redirect: 'error', signal: AbortSignal.timeout(90000)
+  });
+  if (!response.ok) throw new Error('LiteLoader 1.7.10-ը հասանելի չէ։');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase() !== expected) throw new Error('LiteLoader-ի ստուգումը չանցավ։');
+  await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+  const temporary = destination + '.download';
+  await fs.promises.writeFile(temporary, bytes);
+  await fs.promises.rm(destination, { force: true });
+  await fs.promises.rename(temporary, destination);
+  return destination;
+}
+
 async function prepareLibraries(gameDir, vanilla, forge, event) {
   // Forge may intentionally replace a vanilla dependency (for example Guava 15 with 17).
   // Put Forge's libraries first so Java resolves the versions required by Forge.
@@ -1333,8 +1369,9 @@ async function prepareLibraries(gameDir, vanilla, forge, event) {
     await fs.promises.rm(imagineLibrary, { force: true });
     await fs.promises.rename(temporary, imagineLibrary);
   }
+  const liteLoader = await ensureLiteLoader(gameDir);
   return {
-    classpath: [...artifacts.filter((artifact) => !artifact.native).map((artifact) => path.join(gameDir, 'libraries', artifact.path)), imagineLibrary],
+    classpath: [...artifacts.filter((artifact) => !artifact.native).map((artifact) => path.join(gameDir, 'libraries', artifact.path)), imagineLibrary, liteLoader],
     nativeDirectory
   };
 }
@@ -1450,6 +1487,7 @@ function buildGameArguments(version, username, gameDir, assetsDirectory, nativeD
   };
   const launchString = String(version.minecraftArguments || '');
   const gameArgs = launchString.match(/(?:[^\s"]+|"[^"]*")+/g)?.map((part) => part.replace(/^"|"$/g, '')) || [];
+  if (!gameArgs.includes('com.mumfrey.liteloader.launch.LiteLoaderTweaker')) gameArgs.push('--tweakClass', 'com.mumfrey.liteloader.launch.LiteLoaderTweaker');
   return [...args, ...gameArgs.map((arg) => arg.replace(/\$\{[^}]+\}/g, (key) => {
     if (key === '${assets_root}') return assetsDirectory;
     return replacements[key] ?? '';
