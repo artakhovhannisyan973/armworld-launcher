@@ -1058,7 +1058,7 @@ async function removeIncompatibleLoadingScreen(gameDir) {
     path.join(textureDir, 'armworld-splash-blank.png'));
   const agent = await fs.promises.readFile(path.join(__dirname, 'assets', 'armworld-single-splash-agent.jar'));
   if (crypto.createHash('sha256').update(agent).digest('hex').toUpperCase() !==
-      '379DA0903B60523E6EF694F4A43EB70AAB98394B4F4CE1D70F702113B6A286F7') {
+      'D895C3640D73A5722FA00499A385D200294572844AFD87D27FCB0D7135DA1FE1') {
     throw new Error('Բեռնման էկրանի կարգավորման ստուգումը չանցավ։');
   }
   const agentPath = path.join(gameDir, 'armworld-single-splash-agent.jar');
@@ -1470,7 +1470,7 @@ function offlineUuid(username) {
 function buildGameArguments(version, username, gameDir, assetsDirectory, nativeDirectory, classpath, gameTicket) {
   const separator = process.platform === 'win32' ? ';' : ':';
   const jarPath = path.join(gameDir, 'versions', '1.7.10', '1.7.10.jar');
-  const args = ['-Xmx2G', `-javaagent:${path.join(gameDir, 'armworld-single-splash-agent.jar')}`, `-Djava.library.path=${nativeDirectory}`, `-Darmworld.launcher.token=${gameTicket || ''}`, '-cp', [jarPath, ...classpath].join(separator), version.mainClass];
+  const args = ['-Xmx2G', `-javaagent:${path.join(gameDir, 'armworld-single-splash-agent.jar')}`, `-Djava.library.path=${nativeDirectory}`, `-Darmworld.launcher.token=${gameTicket || ''}`, '-cp', [jarPath, path.join(gameDir, 'armworld-single-splash-agent.jar'), ...classpath].join(separator), version.mainClass];
   const replacements = {
     '${auth_player_name}': username,
     '${version_name}': FORGE_VERSION_ID,
