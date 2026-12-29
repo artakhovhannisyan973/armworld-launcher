@@ -1283,12 +1283,10 @@ async function ensureLiteLoader(gameDir) {
     const bytes = await fs.promises.readFile(destination);
     if (crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase() === expected) return destination;
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const response = await networkFetch('https://bmclapi2.bangbang93.com/maven/com/mumfrey/liteloader/1.7.10/liteloader-1.7.10.jar', {
-    redirect: 'error', signal: AbortSignal.timeout(90000)
-  });
-  if (!response.ok) throw new Error('LiteLoader 1.7.10-ը հասանելի չէ։');
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase() !== expected) throw new Error('LiteLoader-ի ստուգումը չանցավ։');
+  const bytes = await fs.promises.readFile(path.join(__dirname, 'assets', 'liteloader-1.7.10.jar'));
+  if (crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase() !== expected) {
+    throw new Error('LiteLoader-ի ներառված ֆայլի ստուգումը չանցավ։');
+  }
   await fs.promises.mkdir(path.dirname(destination), { recursive: true });
   const temporary = destination + '.download';
   await fs.promises.writeFile(temporary, bytes);
