@@ -6,6 +6,7 @@ const dns = require('node:dns').promises;
 const net = require('node:net');
 const crypto = require('node:crypto');
 const { startReconnectBridge } = require('./reconnect-bridge');
+const { ensureStableOptiFineDefaults } = require('./opti-stability');
 const zlib = require('node:zlib');
 const { execFile, spawn } = require('node:child_process');
 
@@ -1557,6 +1558,7 @@ ipcMain.handle('launcher:play', async (event) => {
   await removeIncompatibleLoadingScreen(gameDir);
   await ensureNEIOverlayVisible(gameDir);
   await ensureCustomMainMenu(gameDir);
+  await ensureStableOptiFineDefaults(gameDir);
   await prepareAssets(gameDir, vanilla, event);
   const prepared = await prepareLibraries(gameDir, vanilla, forge, event);
   event.sender.send('launcher:play-progress', { message: 'Ստանում ենք մեկանգամյա սերվերի մուտքի բանալին…' });
