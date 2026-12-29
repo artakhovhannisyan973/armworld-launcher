@@ -1039,30 +1039,13 @@ async function removeIncompatibleLoadingScreen(gameDir) {
     } catch (_) {}
   }
 
-  const logoDirectory = path.join(gameDir, 'resources', 'assets', 'minecraft', 'textures', 'gui', 'title');
-  await fs.promises.mkdir(logoDirectory, { recursive: true });
-  await fs.promises.copyFile(
-    path.join(__dirname, 'assets', 'armworld-splash.png'),
-    path.join(logoDirectory, 'armworld-splash.png')
-  );
-  await fs.promises.copyFile(
-    path.join(__dirname, 'assets', 'armworld-mark.png'),
-    path.join(logoDirectory, 'armworld-mark.png')
-  );
+  // Restore Forge's standard Mojang splash instead of the ARM WORLD artwork.
+  // Forge supplies its own default colors and progress bar when omitted.
   const splashConfig = [
-    '# ARM WORLD Forge 1.7.10 splash settings',
-    'logoTexture=textures/gui/title/armworld-splash.png',
-    'background=0xF5F7F2',
-    'font=0x1F3328',
-    'barBackground=0xDEE8D2',
-    'barBorder=0xB7C6A4',
-    'rotate=false',
-    'bar=0x9BBC63',
+    'logoTexture=textures/gui/title/mojang.png',
+    'forgeTexture=fml:textures/gui/forge.gif',
     'enabled=true',
-    'resourcePackPath=resources',
-    'logoOffset=0',
-    'forgeTexture=textures/gui/title/armworld-mark.png',
-    'fontTexture=textures/font/ascii.png',
+    'rotate=false',
     ''
   ].join('\n');
   const configDirectory = path.join(gameDir, 'config');
