@@ -1039,30 +1039,11 @@ async function removeIncompatibleLoadingScreen(gameDir) {
     } catch (_) {}
   }
 
-  // Restore Forge's standard Mojang splash instead of the ARM WORLD artwork.
-  // Forge supplies its own default colors and progress bar when omitted.
-  const splashConfig = [
-    'logoTexture=textures/gui/title/mojang.png',
-    'forgeTexture=textures/gui/title/armworld-splash-blank.png',
-    'background=0xFFFFFF',
-    'enabled=true',
-    'rotate=false',
-    ''
-  ].join('\n');
+  // Disable Forge's separate splash. LiteLoader remains enabled independently.
   const configDirectory = path.join(gameDir, 'config');
   await fs.promises.mkdir(configDirectory, { recursive: true });
-  await fs.promises.writeFile(path.join(configDirectory, 'splash.properties'), splashConfig, 'utf8');
-  const textureDir = path.join(gameDir, 'resources', 'assets', 'minecraft', 'textures', 'gui', 'title');
-  await fs.promises.mkdir(textureDir, { recursive: true });
-  await fs.promises.copyFile(path.join(__dirname, 'assets', 'armworld-splash-blank.png'),
-    path.join(textureDir, 'armworld-splash-blank.png'));
-  const agent = await fs.promises.readFile(path.join(__dirname, 'assets', 'armworld-single-splash-agent.jar'));
-  if (crypto.createHash('sha256').update(agent).digest('hex').toUpperCase() !==
-      'D895C3640D73A5722FA00499A385D200294572844AFD87D27FCB0D7135DA1FE1') {
-    throw new Error('Բեռնման էկրանի կարգավորման ստուգումը չանցավ։');
-  }
-  const agentPath = path.join(gameDir, 'armworld-single-splash-agent.jar');
-  await fs.promises.writeFile(agentPath, agent);
+  await fs.promises.writeFile(path.join(configDirectory, 'splash.properties'),
+    'enabled=false\n', 'utf8');
 
 }
 
@@ -1470,7 +1451,7 @@ function offlineUuid(username) {
 function buildGameArguments(version, username, gameDir, assetsDirectory, nativeDirectory, classpath, gameTicket) {
   const separator = process.platform === 'win32' ? ';' : ':';
   const jarPath = path.join(gameDir, 'versions', '1.7.10', '1.7.10.jar');
-  const args = ['-Xmx2G', `-javaagent:${path.join(gameDir, 'armworld-single-splash-agent.jar')}`, `-Djava.library.path=${nativeDirectory}`, `-Darmworld.launcher.token=${gameTicket || ''}`, '-cp', [jarPath, path.join(gameDir, 'armworld-single-splash-agent.jar'), ...classpath].join(separator), version.mainClass];
+  const args = ['-Xmx2G', `-Djava.library.path=${nativeDirectory}`, `-Darmworld.launcher.token=${gameTicket || ''}`, '-cp', [jarPath, ...classpath].join(separator), version.mainClass];
   const replacements = {
     '${auth_player_name}': username,
     '${version_name}': FORGE_VERSION_ID,
