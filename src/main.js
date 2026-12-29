@@ -5,6 +5,7 @@ const path = require('node:path');
 const dns = require('node:dns').promises;
 const net = require('node:net');
 const crypto = require('node:crypto');
+const { startReconnectBridge } = require('./reconnect-bridge');
 const zlib = require('node:zlib');
 const { execFile, spawn } = require('node:child_process');
 
@@ -51,6 +52,7 @@ ipcMain.handle('launcher:update-status', () => launcherUpdateStatus);
 let accessToken = null;
 let playerUsername = null;
 let activeGameProcess = null;
+let activeReconnectBridge = null;
 const FORGE_VERSION_ID = '1.7.10-Forge10.13.4.1614-1.7.10';
 const CLIENT_MODPACK = [
   {
@@ -439,9 +441,9 @@ const CLIENT_MODPACK = [
     sha256: 'F73CA6DFC7BD8B49A71E317FD455DFEE05B0B8749BC56D15C428B0D5E5E3A797'
   },
   {
-    name: 'ArmWorldLauncherAuth-1.0.1.jar',
-    bundledFile: 'ArmWorldLauncherAuth-1.0.1.jar',
-    sha256: '59DBF90B4D0EB997891F7B2DBA65701C298433A0975A8AD6F90CA53D04A2E3F5'
+    name: 'ArmWorldLauncherAuth-1.0.2.jar',
+    bundledFile: 'ArmWorldLauncherAuth-1.0.2.jar',
+    sha256: '5942424A6B06D2903B9A8644EA2995B4C59AB8D0D5EFD903581859F339A4A9B1'
   },
   {
     name: 'EverlastingSkins-1.7.10-2.1.0-rc2.jar',
@@ -1487,6 +1489,17 @@ ipcMain.handle('launcher:play', async (event) => {
   const gameTicket = await createLauncherGameTicket(accessToken, playerUsername);
   const args = buildGameArguments(forge, playerUsername, gameDir, path.join(gameDir, 'assets'), prepared.nativeDirectory, prepared.classpath, gameTicket);
   event.sender.send('launcher:play-progress', { message: 'Գործարկում ենք AW-TechnoMagicRPG 1.7.10-ը…' });
+  const bridge = await startReconnectBridge({
+    getStatus: getLocalServerStatus,
+    getTicket: () => createLauncherGameTicket(accessToken, playerUsername)
+  });
+  activeReconnectBridge = bridge;
+  args.unshift(
+    `-Darmworld.bridge.url=${bridge.url}`,
+    `-Darmworld.bridge.secret=${bridge.secret}`,
+    `-Darmworld.server.host=${GAME_SERVER_HOST}`,
+    `-Darmworld.server.port=${GAME_SERVER_PORT}`
+  );
   const gameProcess = spawn('javaw', args, {
     cwd: gameDir,
     detached: true,
@@ -1494,14 +1507,21 @@ ipcMain.handle('launcher:play', async (event) => {
     windowsHide: false
   });
   gameProcess.once('exit', (code) => {
+    bridge.close();
+    if (activeReconnectBridge === bridge) activeReconnectBridge = null;
     if (activeGameProcess === gameProcess) activeGameProcess = null;
+    if (BrowserWindow.getAllWindows().length === 0) app.quit();
     if (code !== 0) event.sender.send('launcher:game-exit', {
       code,
       logPath: path.join(gameDir, 'logs', 'latest.log')
     });
   });
   await new Promise((resolve, reject) => {
-    gameProcess.once('error', () => reject(new Error('Չհաջողվեց գործարկել Minecraft-ը։ Համոզվիր, որ Java 8-ը տեղադրված է։')));
+    gameProcess.once('error', () => {
+      bridge.close();
+      activeReconnectBridge = null;
+      reject(new Error('Չհաջողվեց գործարկել Minecraft-ը։ Համոզվիր, որ Java 8-ը տեղադրված է։'));
+    });
     gameProcess.once('spawn', resolve);
   });
   activeGameProcess = gameProcess;
@@ -1655,7 +1675,7 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (!activeReconnectBridge && process.platform !== 'darwin') app.quit();
 });
 
 

@@ -1,0 +1,18 @@
+name: AutoRestart
+main: am.armworld.autorestart.AutoRestart
+version: 1.7.10-1.0.0
+author: ARM WORLD
+description: Автоматический перезапуск сервера
+commands:
+  autorestart:
+    description: Управление перезапуском
+    aliases: [ar]
+permissions:
+  autorestart.restart:
+    default: op
+  autorestart.cancel:
+    default: op
+  autorestart.reload:
+    default: op
+  autorestart.status:
+    default: true

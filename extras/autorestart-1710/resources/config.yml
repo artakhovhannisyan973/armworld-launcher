@@ -1,0 +1,11 @@
+# Требуется запуск через start-server.bat с поддержкой restart.txt
+automatic:
+  enabled: true
+  interval-seconds: 86400
+schedule:
+  enabled: false
+  times:
+    - "03:00"
+countdown-seconds: 60
+save-before-restart: true
+message: "&eПерезапуск через &c{seconds} &eсек."
