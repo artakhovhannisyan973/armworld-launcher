@@ -56,6 +56,11 @@ let activeReconnectBridge = null;
 const FORGE_VERSION_ID = '1.7.10-Forge10.13.4.1614-1.7.10';
 const CLIENT_MODPACK = [
   {
+    name: 'SmoothFont-1.7.10-1.15.3.jar',
+    url: 'https://edge.forgecdn.net/files/2614/474/SmoothFont-1.7.10-1.15.3.jar',
+    sha256: '535BB759B7D0FCD321E083043A8945B0DC60A111CAA2E0978C753CDED44DD5AC'
+  },
+  {
     name: 'AW-Avaritia-addon-1.2.10.jar',
     bundledFile: 'AW-Avaritia-addon-1.2.10.jar',
     sha256: 'BCE41C63BDEDD140A9B1FDE89F20003A0980DA7F8910F4FC67F1CD38845CF7ED'
