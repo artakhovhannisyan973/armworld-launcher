@@ -585,12 +585,24 @@ async function saveRememberedToken(token) {
 }
 
 // zrok documents this header for non-interactive clients.
+// Report the failing host without exposing URL queries or authorization headers.
+async function networkFetch(input, options = {}) {
+  try {
+    return await globalThis.fetch(input, options);
+  } catch (error) {
+    let host = 'unknown host';
+    try { host = new URL(input).hostname; } catch {}
+    const code = error.cause?.code || error.code || error.name || 'network error';
+    throw new Error(`Կապը ${host} հասցեի հետ չհաջողվեց (${code})։ Ստուգիր ինտերնետը և կրկին փորձիր։`);
+  }
+}
+
 function fetchArmWorldApi(url, options = {}) {
   const target = new URL(url);
   if (target.hostname === 'armworld.shares.zrok.io') {
-    return fetch(target, { ...options, redirect: 'error', headers: { ...options.headers, skip_zrok_interstitial: '1' } });
+    return networkFetch(target, { ...options, redirect: 'error', headers: { ...options.headers, skip_zrok_interstitial: '1' } });
   }
-  return fetch(target, options);
+  return networkFetch(target, options);
 }
 
 async function validateAccessToken(token) {
@@ -734,7 +746,7 @@ async function downloadVerifiedFile(url, destination, sha1, size, progressMessag
     if (existing.length > 0 && (size == null || existing.length === size) && (!sha1 || crypto.createHash('sha1').update(existing).digest('hex') === sha1)) return;
   }
   if (progressMessage) event?.sender.send('launcher:play-progress', { message: progressMessage });
-  const response = await fetch(parsed, { signal: AbortSignal.timeout(90000), redirect: 'error' });
+  const response = await networkFetch(parsed, { signal: AbortSignal.timeout(90000), redirect: 'error' });
   if (!response.ok) throw new Error(`Պաշտոնական ֆայլը ներբեռնել չհաջողվեց (${response.status})։ ${parsed.pathname}`);
   const bytes = Buffer.from(await response.arrayBuffer());
   if ((size != null && bytes.length !== size) || (sha1 && crypto.createHash('sha1').update(bytes).digest('hex') !== sha1)) {
@@ -754,14 +766,14 @@ async function downloadOfficialOptifine(mod, destination, event) {
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
   event?.sender.send('launcher:play-progress', { message: 'Ներբեռնում ենք OptiFine-ը պաշտոնական կայքից…' });
   const landing = 'https://optifine.net/adloadx?f=OptiFine_1.7.10_HD_U_E7.jar';
-  const page = await fetch(landing, { redirect: 'error', signal: AbortSignal.timeout(45000) });
+  const page = await networkFetch(landing, { redirect: 'error', signal: AbortSignal.timeout(45000) });
   if (!page.ok) throw new Error('OptiFine-ի պաշտոնական էջը հասանելի չէ։');
   const html = await page.text();
   const match = html.match(/href=['"]((?:\/)?downloadx\?f=OptiFine_1\.7\.10_HD_U_E7\.jar&(?:amp;)?x=[a-f0-9]+)['"]/i);
   if (!match) throw new Error('OptiFine-ի ներբեռնման հղումը չի գտնվել։');
   const url = new URL(match[1].replace(/&amp;/g, '&'), landing);
   if (url.origin !== 'https://optifine.net' || url.pathname !== '/downloadx') throw new Error('OptiFine-ի հղումը անվավեր է։');
-  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(90000) });
+  const response = await networkFetch(url, { redirect: 'error', signal: AbortSignal.timeout(90000) });
   if (!response.ok) throw new Error('OptiFine-ը ներբեռնել չհաջողվեց։');
   const bytes = Buffer.from(await response.arrayBuffer());
   if (crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase() !== mod.sha256) throw new Error('OptiFine-ի ստուգումը չանցավ։');
@@ -812,7 +824,7 @@ async function downloadPinnedClientMod(mod, destination, event) {
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
 
   event?.sender.send('launcher:play-progress', { message: `Ստուգում և ներբեռնում ենք մոդը՝ ${mod.name}…` });
-  const response = await fetch(url, { signal: AbortSignal.timeout(90000), redirect: 'follow' });
+  const response = await networkFetch(url, { signal: AbortSignal.timeout(90000), redirect: 'follow' });
   const finalUrl = new URL(response.url);
   if (!response.ok) throw new Error(`Մոդը չհաջողվեց ներբեռնել (${response.status})՝ ${mod.name}։`);
   const allowedFinalHost = finalUrl.hostname === 'github.com'
@@ -1124,39 +1136,24 @@ async function ensureCustomMainMenu(gameDir) {
 }
 
 async function ensureVanillaFiles(gameDir, event) {
-  event?.sender.send('launcher:play-progress', { message: 'Ստուգում ենք Minecraft-ի պաշտոնական տարբերակների ցանկը…' });
-  const manifestResponse = await fetch('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json', {
-    signal: AbortSignal.timeout(30000), redirect: 'error'
-  });
-  if (!manifestResponse.ok) throw new Error('Minecraft-ի պաշտոնական տարբերակների ցանկը հասանելի չէ։');
-  const manifest = await manifestResponse.json();
-  const version = manifest.versions?.find((entry) => entry.id === '1.7.10');
-  if (!version || new URL(version.url).hostname !== 'piston-meta.mojang.com') {
-    throw new Error('Minecraft 1.7.10-ը չգտնվեց Mojang-ի պաշտոնական ցանկում։');
-  }
-  const versionResponse = await fetch(version.url, { signal: AbortSignal.timeout(30000), redirect: 'error' });
-  if (!versionResponse.ok) throw new Error('Minecraft 1.7.10-ի metadata-ն ներբեռնել չհաջողվեց։');
-  const metadata = Buffer.from(await versionResponse.arrayBuffer());
-  if (crypto.createHash('sha1').update(metadata).digest('hex') !== version.sha1) {
-    throw new Error('Minecraft 1.7.10-ի metadata-ի ստուգումը չանցավ։');
+  const expected = 'ed5d8789ed29872ea2ef1c348302b0c55e3f3468';
+  const metadata = await fs.promises.readFile(path.join(__dirname, 'assets', 'minecraft-1.7.10.json'));
+  if (crypto.createHash('sha1').update(metadata).digest('hex') !== expected) {
+    throw new Error('Minecraft 1.7.10-ի տվյալների ստուգումը չանցավ։');
   }
   const details = JSON.parse(metadata.toString('utf8'));
   const versionDir = path.join(gameDir, 'versions', '1.7.10');
+  await fs.promises.mkdir(versionDir, { recursive: true });
+  const metadataPath = path.join(versionDir, '1.7.10.json');
+  let current = null;
+  try { current = await fs.promises.readFile(metadataPath); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (!current || crypto.createHash('sha1').update(current).digest('hex') !== expected) {
+    await fs.promises.writeFile(metadataPath, metadata);
+  }
   await downloadVerifiedFile(
-    version.url,
-    path.join(versionDir, '1.7.10.json'),
-    version.sha1,
-    metadata.length,
-    'Ներբեռնում ենք Minecraft 1.7.10-ի metadata-ն…',
-    event
-  );
-  await downloadVerifiedFile(
-    details.downloads.client.url,
-    path.join(versionDir, '1.7.10.jar'),
-    details.downloads.client.sha1,
-    details.downloads.client.size,
-    'Ներբեռնում ենք Minecraft 1.7.10-ի client-ը…',
-    event
+    details.downloads.client.url, path.join(versionDir, '1.7.10.jar'),
+    details.downloads.client.sha1, details.downloads.client.size,
+    'Ներբեռնում ենք Minecraft 1.7.10-ի client-ը…', event
   );
 }
 
@@ -1173,7 +1170,7 @@ async function installForgeClient(event, status) {
   }
   if (actualSha1 !== installerSha1) {
     event.sender.send('launcher:play-progress', { message: 'Ներբեռնում ենք Forge-ի պաշտոնական տեղադրիչը…' });
-    const response = await fetch(installerUrl, { signal: AbortSignal.timeout(60000) });
+    const response = await networkFetch(installerUrl, { signal: AbortSignal.timeout(60000) });
     if (!response.ok) throw new Error('Forge-ի տեղադրիչը չհաջողվեց ներբեռնել։ Փորձիր ավելի ուշ։');
     const installer = Buffer.from(await response.arrayBuffer());
     if (installer.length > 30 * 1024 * 1024) throw new Error('Ներբեռնված ֆայլի չափը սպասվածից մեծ է։');
@@ -1286,7 +1283,7 @@ async function ensureLiteLoader(gameDir) {
     const bytes = await fs.promises.readFile(destination);
     if (crypto.createHash('sha256').update(bytes).digest('hex').toUpperCase() === expected) return destination;
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const response = await fetch('https://bmclapi2.bangbang93.com/maven/com/mumfrey/liteloader/1.7.10/liteloader-1.7.10.jar', {
+  const response = await networkFetch('https://bmclapi2.bangbang93.com/maven/com/mumfrey/liteloader/1.7.10/liteloader-1.7.10.jar', {
     redirect: 'error', signal: AbortSignal.timeout(90000)
   });
   if (!response.ok) throw new Error('LiteLoader 1.7.10-ը հասանելի չէ։');
@@ -1421,7 +1418,7 @@ async function prepareAssets(gameDir, vanilla, event) {
     if (indexUrl.protocol !== 'https:' || !['piston-meta.mojang.com', 'launchermeta.mojang.com'].includes(indexUrl.hostname)) {
       throw new Error('Խաղի asset ցանկի հասցեն պաշտոնական աղբյուրից չէ։');
     }
-    const response = await fetch(indexUrl, { signal: AbortSignal.timeout(30000), redirect: 'error' });
+    const response = await networkFetch(indexUrl, { signal: AbortSignal.timeout(30000), redirect: 'error' });
     if (!response.ok) throw new Error('Խաղի asset ցանկը ներբեռնել չհաջողվեց։');
     bytes = Buffer.from(await response.arrayBuffer());
     if (crypto.createHash('sha1').update(bytes).digest('hex') !== index.sha1) throw new Error('Խաղի asset ցանկի ստուգումը չանցավ։');
@@ -1685,7 +1682,7 @@ function getLocalServerStatus() {
 async function getServerStatus() {
   const getPublicStatus = async () => {
     try {
-      const response = await fetch(`https://api.mcsrvstat.us/3/${encodeURIComponent(GAME_SERVER_HOST)}`, {
+      const response = await networkFetch(`https://api.mcsrvstat.us/3/${encodeURIComponent(GAME_SERVER_HOST)}`, {
         cache: 'no-store',
         signal: AbortSignal.timeout(8000)
       });
