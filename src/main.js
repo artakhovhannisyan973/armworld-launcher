@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const { startReconnectBridge } = require('./reconnect-bridge');
 const { ensureStableOptiFineDefaults } = require('./opti-stability');
 const zlib = require('node:zlib');
+const { findJava8, ensureJava8 } = require('./java-runtime');
 const { execFile, spawn } = require('node:child_process');
 
 const GAME_SERVER_HOST = 'cheerleader-kona.tun.ply.gg';
@@ -706,14 +707,8 @@ ipcMain.handle('launcher:logout', () => {
   return saveRememberedToken(null).then(() => true);
 });
 
-function getJavaVersion() {
-  return new Promise((resolve) => {
-    execFile('java', ['-version'], { timeout: 8000, windowsHide: true }, (_error, stdout = '', stderr = '') => {
-      const output = `${stdout}\n${stderr}`;
-      const match = output.match(/version\s+"([^"]+)"/i);
-      resolve(match ? match[1] : null);
-    });
-  });
+function javaRuntimeDir() {
+  return path.join(app.getPath('userData'), 'runtimes', 'java8');
 }
 
 async function readGameStatus() {
@@ -723,12 +718,12 @@ async function readGameStatus() {
     ? FORGE_VERSION_ID : null;
   const vanillaDir = path.join(versionsDir, '1.7.10');
   const vanillaInstalled = fs.existsSync(path.join(vanillaDir, '1.7.10.json')) && fs.existsSync(path.join(vanillaDir, '1.7.10.jar'));
-  const javaVersion = await getJavaVersion();
+  const javaPath = await findJava8(javaRuntimeDir());
   return {
     installed: Boolean(installedVersion),
     version: installedVersion,
     vanillaInstalled,
-    java8Available: Boolean(javaVersion && /^1\.8(?:[._]|$)/.test(javaVersion)),
+    java8Available: Boolean(javaPath),
     gameDir
   };
 }
@@ -1519,7 +1514,9 @@ ipcMain.handle('launcher:play', async (event) => {
   if (await isArmWorldGameAlreadyRunning(gameDir)) return { action: 'already-running' };
   await ensureVanillaFiles(gameDir, event);
   const status = await readGameStatus();
-  if (!status.java8Available) throw new Error('Minecraft 1.7.10-ի համար Java 8-ը հասանելի չէ։');
+  const javaExecutable = await ensureJava8(javaRuntimeDir(), message => {
+    if (!event.sender.isDestroyed()) event.sender.send('launcher:play-progress', { message });
+  });
   if (!status.installed) {
     const installed = await installForgeClient(event, status);
     const updatedStatus = await readGameStatus();
@@ -1555,7 +1552,7 @@ ipcMain.handle('launcher:play', async (event) => {
     `-Darmworld.server.host=${GAME_SERVER_HOST}`,
     `-Darmworld.server.port=${GAME_SERVER_PORT}`
   );
-  const gameProcess = spawn('javaw', args, {
+  const gameProcess = spawn(javaExecutable, args, {
     cwd: gameDir,
     detached: true,
     stdio: 'ignore',

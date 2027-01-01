@@ -59,7 +59,7 @@ async function refreshGameStatus() {
     } else if (!status.vanillaInstalled) {
       hint.textContent = `Պակասող Minecraft և Forge ֆայլերը կներբեռնվեն «Խաղալ»-ը սեղմելիս։ Տեղադրման պանակը՝ ${status.gameDir}`;
     } else if (!status.java8Available) {
-      hint.textContent = 'Forge 1.7.10-ի տեղադրման համար պետք է Java 8։ Տեղադրիր Java 8-ը։';
+      hint.textContent = 'Java 8-ը կկարգավորվի ավտոմատ «Խաղալ»-ը սեղմելիս։';
     } else {
       hint.textContent = 'Պատրաստ է Forge 1.7.10-ի ավտոմատ տեղադրմանը։';
     }
