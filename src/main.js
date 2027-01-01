@@ -99,7 +99,7 @@ const CLIENT_MODPACK = [
   },
   {
     name: "ic2additions1.7.10-0.9.9.jar",
-    url: "https://www.curseforge.com/api/v1/mods/1337653/files/10023799/download",
+    bundledFile: "ic2additions1.7.10-0.9.9.jar",
     sha256: '72A791B990BC192D3C4EE67334764EA4F590A38D4660AA7104992AEF39D07BFB'
   },
   {
