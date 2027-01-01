@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const { startReconnectBridge } = require('./reconnect-bridge');
 const { ensureStableOptiFineDefaults } = require('./opti-stability');
 const zlib = require('node:zlib');
+const offlinePack = require('./offline-pack');
 const { findJava8, ensureJava8 } = require('./java-runtime');
 const { execFile, spawn } = require('node:child_process');
 
@@ -740,6 +741,9 @@ async function downloadVerifiedFile(url, destination, sha1, size, progressMessag
     const existing = await fs.promises.readFile(destination);
     if (existing.length > 0 && (size == null || existing.length === size) && (!sha1 || crypto.createHash('sha1').update(existing).digest('hex') === sha1)) return;
   }
+  const relative = path.relative(getGameDir(), destination);
+  if (!relative.startsWith('..') && !path.isAbsolute(relative) &&
+      await offlinePack.restore('game/' + relative, destination, sha1)) return;
   if (progressMessage) event?.sender.send('launcher:play-progress', { message: progressMessage });
   const response = await networkFetch(parsed, { signal: AbortSignal.timeout(90000), redirect: 'error' });
   if (!response.ok) throw new Error(`Պաշտոնական ֆայլը ներբեռնել չհաջողվեց (${response.status})։ ${parsed.pathname}`);
@@ -780,6 +784,12 @@ async function downloadOfficialOptifine(mod, destination, event) {
 }
 
 async function downloadPinnedClientMod(mod, destination, event) {
+  try {
+    const current = await fs.promises.readFile(destination);
+    if (crypto.createHash('sha256').update(current).digest('hex').toUpperCase() === mod.sha256) return;
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (await offlinePack.restore('mods/' + mod.name, destination, mod.sha256, 'sha256')) return;
+
   if (mod.officialOptifine) return downloadOfficialOptifine(mod, destination, event);
   if (mod.bundledFile) {
     const bundledPath = path.join(__dirname, 'assets', mod.bundledFile);
@@ -1163,6 +1173,8 @@ async function installForgeClient(event, status) {
   if (fs.existsSync(installerPath)) {
     actualSha1 = crypto.createHash('sha1').update(await fs.promises.readFile(installerPath)).digest('hex');
   }
+  if (actualSha1 !== installerSha1 && await offlinePack.restore(
+      'game/' + path.basename(installerPath), installerPath, installerSha1)) actualSha1 = installerSha1;
   if (actualSha1 !== installerSha1) {
     event.sender.send('launcher:play-progress', { message: 'Ներբեռնում ենք Forge-ի պաշտոնական տեղադրիչը…' });
     const response = await networkFetch(installerUrl, { signal: AbortSignal.timeout(60000) });
@@ -1406,6 +1418,9 @@ async function prepareAssets(gameDir, vanilla, event) {
     const existing = await fs.promises.readFile(indexPath);
     if (crypto.createHash('sha1').update(existing).digest('hex') === index.sha1) bytes = existing;
   } catch {}
+  if (!bytes && await offlinePack.restore('game/assets/indexes/' + index.id + '.json', indexPath, index.sha1)) {
+    bytes = await fs.promises.readFile(indexPath);
+  }
   if (!bytes) {
     const indexUrl = new URL(index.url);
     if (indexUrl.protocol !== 'https:' || !['piston-meta.mojang.com', 'launchermeta.mojang.com'].includes(indexUrl.hostname)) {

@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const run = promisify(execFile);
+const offlinePack = require('./offline-pack');
 
 async function java8At(executable) {
   if (!executable) return null;
@@ -44,6 +45,11 @@ async function findJava8(runtimeDir) {
 async function ensureJava8(runtimeDir, progress) {
   const existing = await findJava8(runtimeDir);
   if (existing) return existing;
+  const bundled = await offlinePack.read('java8.zip');
+  if (bundled) {
+    if (crypto.createHash('sha256').update(bundled).digest('hex') !== 'c26f8d03fdebd096851fd1affedf1bffea065073931caa898ea4af64d06e8a47') throw new Error('Java 8-ի ստուգումը չանցավ։');
+    return installJava8(runtimeDir, bundled);
+  }
   progress('Ներբեռնում ենք Java 8-ը Eclipse Temurin-ից…');
   const response = await fetch('https://api.adoptium.net/v3/assets/latest/8/hotspot?architecture=x64&image_type=jre&os=windows&vendor=eclipse',
     { headers: { 'User-Agent': 'ARM-WORLD-Launcher', Accept: 'application/json' }, signal: AbortSignal.timeout(45000) });
@@ -62,6 +68,10 @@ async function ensureJava8(runtimeDir, progress) {
   if (crypto.createHash('sha256').update(bytes).digest('hex').toLowerCase() !== pkg.checksum.toLowerCase()) {
     throw new Error('Java 8-ի SHA-256 ստուգումը չանցավ։');
   }
+  return installJava8(runtimeDir, bytes);
+}
+
+async function installJava8(runtimeDir, bytes) {
   await fs.promises.mkdir(path.dirname(runtimeDir), { recursive: true });
   const staging = await fs.promises.mkdtemp(path.join(path.dirname(runtimeDir), 'java8-stage-'));
   try {

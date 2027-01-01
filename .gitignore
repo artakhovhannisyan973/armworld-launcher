@@ -3,3 +3,5 @@ release*/
 *.log
 launcher.config.json
 .DS_Store
+
+offline-pack/
