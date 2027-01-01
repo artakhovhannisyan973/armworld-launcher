@@ -729,7 +729,17 @@ async function readGameStatus() {
   };
 }
 
-async function downloadVerifiedFile(url, destination, sha1, size, progressMessage, event) {
+const pendingGameFiles = new Map();
+function downloadVerifiedFile(url, destination, sha1, size, progressMessage, event) {
+  const key = path.resolve(destination).toLowerCase();
+  if (pendingGameFiles.has(key)) return pendingGameFiles.get(key);
+  const operation = downloadVerifiedFileOnce(url, destination, sha1, size, progressMessage, event)
+    .finally(() => { if (pendingGameFiles.get(key) === operation) pendingGameFiles.delete(key); });
+  pendingGameFiles.set(key, operation);
+  return operation;
+}
+
+async function downloadVerifiedFileOnce(url, destination, sha1, size, progressMessage, event) {
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:' || ![
     'piston-meta.mojang.com', 'launcher.mojang.com', 'launchermeta.mojang.com',

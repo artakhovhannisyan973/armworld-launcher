@@ -28,16 +28,34 @@ async function read(relative) {
   }
   return bytes;
 }
-async function restore(relative, destination, expectedHash, algorithm = 'sha1') {
+const pendingRestores = new Map();
+function restore(relative, destination, expectedHash, algorithm = 'sha1') {
+  const key = path.resolve(destination).toLowerCase();
+  const signature = JSON.stringify([relative, expectedHash, algorithm]);
+  const existing = pendingRestores.get(key);
+  if (existing) {
+    if (existing.signature !== signature) return Promise.reject(new Error('Conflicting offline file requests.'));
+    return existing.promise;
+  }
+  const promise = restoreOnce(relative, destination, expectedHash, algorithm)
+    .finally(() => { if (pendingRestores.get(key)?.promise === promise) pendingRestores.delete(key); });
+  pendingRestores.set(key, { signature, promise });
+  return promise;
+}
+async function restoreOnce(relative, destination, expectedHash, algorithm) {
   const bytes = await read(relative);
   if (!bytes) return false;
   if (expectedHash && crypto.createHash(algorithm).update(bytes).digest('hex').toLowerCase() !== expectedHash.toLowerCase()) {
     throw new Error('Ներառված ֆայլի ստուգումը չանցավ՝ ' + relative);
   }
   await fs.promises.mkdir(path.dirname(destination), { recursive: true });
-  await fs.promises.writeFile(destination + '.offline-tmp', bytes);
-  await fs.promises.rm(destination, { force: true });
-  await fs.promises.rename(destination + '.offline-tmp', destination);
+  const temporary = destination + '.' + crypto.randomBytes(12).toString('hex') + '.offline-tmp';
+  try {
+    await fs.promises.writeFile(temporary, bytes);
+    await fs.promises.rename(temporary, destination);
+  } finally {
+    await fs.promises.rm(temporary, { force: true });
+  }
   return true;
 }
 module.exports = { read, restore };
